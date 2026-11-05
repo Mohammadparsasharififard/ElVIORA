@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Light: warm ivory / soft gold — dark: royal green / gold */
+:root {
+  --elv-bg: #f7f3eb;
+  --elv-fg: #1c1915;
+  --elv-muted: #ebe4d6;
+  --elv-muted-fg: #6b6358;
+  --elv-primary: #b8924a;
+  --elv-primary-fg: #1c1915;
+  --elv-border: #ddd2bf;
+  --elv-panel: #fffdf8;
+  --elv-panel-elevated: #f3ebe0;
+  --elv-canvas: #ebe6dc;
+  --elv-canvas-grid: #ddd4c4;
+  --elv-toolbar: #faf6ef;
+  --elv-accent: #b8924a;
+  --elv-accent-muted: #e8d9bc;
+  --elv-atmosphere:
+    radial-gradient(ellipse 90% 60% at 12% -10%, rgba(197, 165, 114, 0.18), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(255, 255, 255, 0.65), transparent 50%),
+    linear-gradient(165deg, #faf6ef 0%, #f7f3eb 45%, #efe6d6 100%);
+  color-scheme: light;
+}
+
+.dark {
+  --elv-bg: #0b1f1a;
+  --elv-fg: #f5f0e6;
+  --elv-muted: #12261f;
+  --elv-muted-fg: #a8b5ae;
+  --elv-primary: #c5a572;
+  --elv-primary-fg: #0b1f1a;
+  --elv-border: #1e332c;
+  --elv-panel: #0f241e;
+  --elv-panel-elevated: #163028;
+  --elv-canvas: #12261f;
+  --elv-canvas-grid: #1a332b;
+  --elv-toolbar: #0d211b;
+  --elv-accent: #c5a572;
+  --elv-accent-muted: #2a4036;
+  --elv-atmosphere:
+    radial-gradient(ellipse 80% 55% at 8% -5%, rgba(197, 165, 114, 0.14), transparent 50%),
+    radial-gradient(ellipse 60% 45% at 100% 10%, rgba(18, 60, 48, 0.55), transparent 55%),
+    linear-gradient(168deg, #0d211b 0%, #0b1f1a 50%, #12261f 100%);
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+  background-image: var(--elv-atmosphere);
+  background-attachment: fixed;
+  font-family: var(--font-elv-body), "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-elv-display), Georgia, serif;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer utilities {
+  .canvas-checkerboard {
+    background-color: theme("colors.canvas.DEFAULT");
+    background-image:
+      linear-gradient(45deg, theme("colors.canvas.grid") 25%, transparent 25%),
+      linear-gradient(-45deg, theme("colors.canvas.grid") 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, theme("colors.canvas.grid") 75%),
+      linear-gradient(-45deg, transparent 75%, theme("colors.canvas.grid") 75%);
+    background-size: 16px 16px;
+    background-position:
+      0 0,
+      0 8px,
+      8px -8px,
+      -8px 0;
+  }
+}

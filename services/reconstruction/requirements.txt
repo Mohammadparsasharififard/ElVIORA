@@ -1,0 +1,24 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+numpy==2.2.1
+Pillow==11.1.0
+opencv-python==4.10.0.84
+scikit-image>=0.24
+open3d>=0.18.0
+
+# Landmark detection. face_alignment predicts the iBUG 68 layout natively,
+# which is what DECA's landmark_embedding.npy maps onto FLAME vertices, so the
+# fitting term is exact. mediapipe is the fallback and its 468 points are
+# subsampled to the same 68 slots.
+face-alignment>=1.4.1
+mediapipe>=0.10.9
+
+# Model dependencies (install separately; needs GPU + FLAME/DECA weights):
+# torch
+# torchvision
+# git+https://github.com/YadiraF/DECA.git
+
+# Photogrammetry is retired as the default path and off unless
+# ELVIORA_ENABLE_PHOTOGRAMMETRY=1. COLMAP + OpenMVS binaries come from
+# scripts/install-hq-tools.cmd and land under C:\elviora-tools

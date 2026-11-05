@@ -1,0 +1,7 @@
+# Local account / billing / ticket store
+.data/
+.env.local
+.env*.local
+node_modules/
+.next/
+out/

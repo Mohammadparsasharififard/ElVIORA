@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Royal forest + champagne gold — matches ElVIORA Studio app identity */
+  --mk-forest-deep-rgb: 6 20 17;
+  --mk-forest-rgb: 11 31 26;
+  --mk-forest-mist-rgb: 20 48 41;
+  --mk-ink-rgb: 244 239 228;
+  --mk-paper-rgb: 247 243 235;
+  --mk-gold-rgb: 197 165 114;
+  --mk-gold-soft-rgb: 212 188 143;
+  --mk-gold-mute-rgb: 32 48 42;
+  --mk-line-rgb: 50 68 60;
+  --mk-muted-rgb: 154 173 164;
+  --mk-atmosphere:
+    radial-gradient(ellipse 85% 55% at 12% -8%, rgba(197, 165, 114, 0.16), transparent 52%),
+    radial-gradient(ellipse 55% 45% at 92% 8%, rgba(20, 70, 55, 0.55), transparent 55%),
+    radial-gradient(ellipse 70% 40% at 50% 100%, rgba(8, 28, 22, 0.9), transparent 60%),
+    linear-gradient(168deg, #0d211b 0%, #0b1f1a 48%, #071814 100%);
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-forest text-ink antialiased;
+  background-image: var(--mk-atmosphere);
+  background-attachment: fixed;
+  font-family: var(--font-body), "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: rgba(197, 165, 114, 0.35);
+  color: #f4efe4;
+}
+
+@layer components {
+  .mk-container {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+
+  .mk-eyebrow {
+    @apply text-[0.7rem] font-medium uppercase tracking-[0.28em] text-gold;
+  }
+
+  .mk-rule {
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(
+      to right,
+      transparent,
+      rgba(197, 165, 114, 0.4),
+      transparent
+    );
+  }
+
+  .mk-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm px-6 py-3 text-sm font-medium tracking-wide transition duration-300;
+  }
+
+  .mk-btn-primary {
+    @apply mk-btn bg-gold text-forest-deep hover:bg-gold-soft;
+  }
+
+  .mk-btn-ghost {
+    @apply mk-btn border border-line bg-transparent text-ink hover:border-gold/50 hover:bg-gold-mute;
+  }
+
+  .mk-section {
+    @apply py-20 sm:py-28;
+  }
+
+  .mk-input {
+    @apply w-full rounded-sm border border-line bg-forest-deep/60 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-gold/55 focus:ring-1 focus:ring-gold/30;
+  }
+
+  .mk-label {
+    @apply mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-muted;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

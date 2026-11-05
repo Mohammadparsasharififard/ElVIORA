@@ -1,0 +1,14 @@
+services:
+  reconstruction:
+    build:
+      context: ./services/reconstruction
+    ports:
+      - "8000:8000"
+    environment:
+      DECA_ENABLED: "false"
+      DECA_MODEL_PATH: /models/DECA
+    volumes:
+      - deca_models:/models/DECA
+
+volumes:
+  deca_models:

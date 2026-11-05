@@ -1,0 +1,61 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js build output
+.next/
+out/
+build/
+dist/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Python / Virtual Environments
+.venv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+services/reconstruction/.venv/
+services/reconstruction/var/
+var/
+.ipynb_checkpoints/
+
+# Heavy AI model weights (>50MB / GBs, downloaded via scripts)
+services/reconstruction/models/DECA/*.tar
+services/reconstruction/models/DECA/*.npz
+services/reconstruction/models/DECA/*.pkl
+services/reconstruction/models/DECA/*.pth
+services/reconstruction/models/DECA/*.pt
+
+# Environment variables
+.env*.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs and runtime artifacts
+*.log
+debug-*.log
+elviora-start.log
+.elviora-start.lock
+.elviora-force-restart
+
+# Temporary & nested repositories
+tmp-course-extract/
+Elviora git/
+_filler_pages/*.pdf
+
+# IDE and Editor
+.cursor/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
