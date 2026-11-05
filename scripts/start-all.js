@@ -16,16 +16,25 @@ const http = require("http");
 const root = path.resolve(__dirname, "..");
 const modelsDir = path.join(root, "services", "reconstruction", "models", "DECA");
 const serviceDir = path.join(root, "services", "reconstruction");
+function isRunnable(bin) {
+  try {
+    execSync(`"${bin}" --version`, { stdio: "ignore", timeout: 3000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function resolvePython() {
-  if (process.env.PYTHON_PATH && fs.existsSync(process.env.PYTHON_PATH)) {
+  if (process.env.PYTHON_PATH && isRunnable(process.env.PYTHON_PATH)) {
     return process.env.PYTHON_PATH;
   }
   const defaultVenv = "C:\\elviora-py\\Scripts\\python.exe";
-  if (fs.existsSync(defaultVenv)) {
+  if (isRunnable(defaultVenv)) {
     return defaultVenv;
   }
   const localVenv = path.join(serviceDir, ".venv", "Scripts", "python.exe");
-  if (fs.existsSync(localVenv)) {
+  if (isRunnable(localVenv)) {
     return localVenv;
   }
   try {
@@ -33,7 +42,7 @@ function resolvePython() {
       .toString()
       .trim()
       .split(/\r?\n/)[0];
-    if (which && fs.existsSync(which)) return which;
+    if (which && isRunnable(which)) return which;
   } catch {}
   return "python";
 }
@@ -423,15 +432,17 @@ async function main() {
       "C:\\elviora-tools\\OpenMVS\\vc17\\x64\\Release",
     ELVIORA_TOOLS_ROOT: process.env.ELVIORA_TOOLS_ROOT || "C:\\elviora-tools",
     PATH: [
-      "C:\\elviora-py\\Scripts",
+      path.dirname(python),
       "C:\\elviora-tools\\COLMAP\\bin",
       "C:\\elviora-tools\\OpenMVS\\vc17\\x64\\Release",
       process.env.PATH || ""
     ].join(path.delimiter),
-    VIRTUAL_ENV: "C:\\elviora-py",
-    PYTHONNOUSERSITE: "1",
     HQ_TARGET_VERTS: process.env.HQ_TARGET_VERTS || "60000"
   };
+  if (fs.existsSync("C:\\elviora-py")) {
+    apiEnv.VIRTUAL_ENV = "C:\\elviora-py";
+    apiEnv.PYTHONNOUSERSITE = "1";
+  }
 
   let shuttingDown = false;
   const children = [];
