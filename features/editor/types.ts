@@ -30,7 +30,7 @@ export interface EditorLayer {
   procedureKind?: "filler" | "thread-lift" | "botox";
 }
 
-export type SidebarSection = "procedures" | "history";
+export type SidebarSection = "patient" | "procedures" | "history";
 
 export type RightPanelTab = "layers" | "analysis" | "properties" | "diagnostics";
 

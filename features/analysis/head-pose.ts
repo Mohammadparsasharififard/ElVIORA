@@ -29,16 +29,26 @@ export interface HeadPoseTarget {
  * Profiles extend toward ~±70° so ears/temples constrain the multi-view fit.
  */
 export const HEAD_POSE_TARGETS: Record<PortraitView, HeadPoseTarget> = {
-  front: { minYaw: -12, maxYaw: 12, label: "Face the camera directly" },
+  front: { minYaw: -12, maxYaw: 12, label: "Face the camera directly (0°)" },
+  left_oblique: {
+    minYaw: 20,
+    maxYaw: 42,
+    label: "Turn slightly left toward ~35-45° oblique view"
+  },
+  right_oblique: {
+    minYaw: -42,
+    maxYaw: -20,
+    label: "Turn slightly right toward ~35-45° oblique view"
+  },
   left_profile: {
-    minYaw: 40,
-    maxYaw: 78,
-    label: "Turn left until your left ear and temple are clear"
+    minYaw: 45,
+    maxYaw: 82,
+    label: "Turn left until full profile (ear and temple clear)"
   },
   right_profile: {
-    minYaw: -78,
-    maxYaw: -40,
-    label: "Turn right until your right ear and temple are clear"
+    minYaw: -82,
+    maxYaw: -45,
+    label: "Turn right until full profile (ear and temple clear)"
   }
 };
 

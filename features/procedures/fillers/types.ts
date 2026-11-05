@@ -4,6 +4,10 @@ export type FillerRegionId =
   | "chin"
   | "temple"
   | "cheek"
+  | "malar"
+  | "nasolabial"
+  | "marionette"
+  | "pre-jowl"
   | "nose"
   | "tear-trough";
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { Grid3x3, Maximize2, RotateCcw } from "lucide-react";
+import {
+  Activity,
+  Flame,
+  Grid3x3,
+  Maximize2,
+  RotateCcw,
+  ScanFace,
+  Wind
+} from "lucide-react";
 
 import { useReconstructionHealth } from "@/features/hybrid-engine/hooks/useReconstructionHealth";
 import { PORTRAIT_VIEWS } from "@/features/upload/types";
@@ -10,8 +18,10 @@ import { useUploadStore } from "@/store/upload-store";
 
 const PRESET_LABELS: Record<Exclude<CameraPreset, "default">, string> = {
   front: "Front",
-  left_profile: "Left",
-  right_profile: "Right"
+  left_oblique: "L. Oblique",
+  right_oblique: "R. Oblique",
+  left_profile: "L. Profile",
+  right_profile: "R. Profile"
 };
 
 function formatReasons(reasons: string[]): string {
@@ -74,6 +84,20 @@ export function Viewport3DControls() {
     (state) => state.reconstructionStage
   );
   const reconstructedMesh = useHybridStore((state) => state.reconstructedMesh);
+  const show3DLandmarks = useHybridStore((state) => state.show3DLandmarks);
+  const showAnatomicalMuscles = useHybridStore(
+    (state) => state.showAnatomicalMuscles
+  );
+  const showThreadCurves = useHybridStore((state) => state.showThreadCurves);
+  const showHeatmap = useHybridStore((state) => state.showHeatmap);
+  const toggle3DLandmarks = useHybridStore((state) => state.toggle3DLandmarks);
+  const toggleAnatomicalMuscles = useHybridStore(
+    (state) => state.toggleAnatomicalMuscles
+  );
+  const toggleThreadCurves = useHybridStore(
+    (state) => state.toggleThreadCurves
+  );
+  const toggleHeatmap = useHybridStore((state) => state.toggleHeatmap);
   const toggleWireframe = useHybridStore((state) => state.toggleWireframe);
   const toggleProjection = useHybridStore((state) => state.toggleProjection);
   const toggleHdri = useHybridStore((state) => state.toggleHdri);
@@ -128,6 +152,56 @@ export function Viewport3DControls() {
               {PRESET_LABELS[preset]}
             </button>
           ))}
+          <div className="mx-1 h-3.5 w-px bg-border/60" />
+          <button
+            type="button"
+            title="Toggle 3D Landmarks"
+            onClick={toggle3DLandmarks}
+            className={cn(
+              "flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors hover:bg-panel-elevated",
+              show3DLandmarks ? "bg-primary/15 text-primary font-medium" : "text-muted-foreground"
+            )}
+          >
+            <ScanFace className="h-3 w-3" />
+            Landmarks
+          </button>
+          <button
+            type="button"
+            title="Toggle Facial Muscle Anatomy"
+            onClick={toggleAnatomicalMuscles}
+            className={cn(
+              "flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors hover:bg-panel-elevated",
+              showAnatomicalMuscles ? "bg-primary/15 text-primary font-medium" : "text-muted-foreground"
+            )}
+          >
+            <Activity className="h-3 w-3" />
+            Muscles
+          </button>
+          <button
+            type="button"
+            title="Toggle 3D Thread Trajectories"
+            onClick={toggleThreadCurves}
+            className={cn(
+              "flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors hover:bg-panel-elevated",
+              showThreadCurves ? "bg-primary/15 text-primary font-medium" : "text-muted-foreground"
+            )}
+          >
+            <Wind className="h-3 w-3" />
+            Threads
+          </button>
+          <button
+            type="button"
+            title="Toggle Displacement Heatmap"
+            onClick={toggleHeatmap}
+            className={cn(
+              "flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors hover:bg-panel-elevated",
+              showHeatmap ? "bg-primary/15 text-primary font-medium" : "text-muted-foreground"
+            )}
+          >
+            <Flame className="h-3 w-3" />
+            Heatmap
+          </button>
+          <div className="mx-1 h-3.5 w-px bg-border/60" />
           <button
             type="button"
             title="Toggle wireframe"

@@ -2,31 +2,48 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { CameraProjection, FaceMeshData } from "../core/types";
+import type { CameraPreset } from "@/store/hybrid-store";
+import type { CameraProjection, FaceMeshData, ThreadLiftVector } from "../core/types";
 import type { ThreeSceneManagerApi } from "./ThreeSceneManager";
 import { agentDebugLog } from "@/lib/agent-debug-log";
 
 interface ThreeViewportProps {
   mesh?: FaceMeshData | null;
+  baseMesh?: FaceMeshData | null;
+  landmarks?: Array<{ x: number; y: number; z?: number }> | null;
+  threads?: ThreadLiftVector[] | null;
   regionHighlight?: Float32Array | null;
   wireframe?: boolean;
   projection?: CameraProjection;
   hdriEnabled?: boolean;
+  show3DLandmarks?: boolean;
+  showAnatomicalMuscles?: boolean;
+  showThreadCurves?: boolean;
+  showHeatmap?: boolean;
   cameraResetToken?: number;
-  cameraPreset?: "front" | "left_profile" | "right_profile" | "default";
+  cameraPreset?: CameraPreset;
   cameraPresetToken?: number;
+  onRegionSelect?: (regionId: string) => void;
   className?: string;
 }
 
 export function ThreeViewport({
   mesh = null,
+  baseMesh = null,
+  landmarks = null,
+  threads = null,
   regionHighlight = null,
   wireframe = false,
   projection = "perspective",
   hdriEnabled = true,
+  show3DLandmarks = false,
+  showAnatomicalMuscles = false,
+  showThreadCurves = true,
+  showHeatmap = false,
   cameraResetToken = 0,
   cameraPreset = "default",
   cameraPresetToken = 0,
+  onRegionSelect,
   className
 }: ThreeViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -233,12 +250,47 @@ export function ThreeViewport({
   }, [cameraResetToken, sceneReady]);
 
   useEffect(() => {
-    if (!sceneReady || cameraPreset === "default") {
+    if (!sceneReady) {
       return;
     }
 
     sceneRef.current?.setCameraPreset(cameraPreset);
   }, [cameraPreset, cameraPresetToken, sceneReady]);
+
+  useEffect(() => {
+    if (!sceneReady || !sceneRef.current) {
+      return;
+    }
+    sceneRef.current.setLandmarks(landmarks, Boolean(show3DLandmarks));
+  }, [landmarks, show3DLandmarks, sceneReady]);
+
+  useEffect(() => {
+    if (!sceneReady || !sceneRef.current) {
+      return;
+    }
+    sceneRef.current.setThreads(threads, Boolean(showThreadCurves));
+  }, [threads, showThreadCurves, sceneReady]);
+
+  useEffect(() => {
+    if (!sceneReady || !sceneRef.current) {
+      return;
+    }
+    sceneRef.current.setShowMuscles(Boolean(showAnatomicalMuscles));
+  }, [showAnatomicalMuscles, sceneReady, mesh]);
+
+  useEffect(() => {
+    if (!sceneReady || !sceneRef.current) {
+      return;
+    }
+    sceneRef.current.setHeatmap(Boolean(showHeatmap), baseMesh);
+  }, [showHeatmap, baseMesh, mesh, sceneReady]);
+
+  useEffect(() => {
+    if (!sceneReady || !sceneRef.current) {
+      return;
+    }
+    sceneRef.current.setOnRegionSelect(onRegionSelect ?? null);
+  }, [onRegionSelect, sceneReady]);
 
   useEffect(() => {
     const container = containerRef.current;

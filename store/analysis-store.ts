@@ -15,6 +15,8 @@ type MeasurementsByView = Record<PortraitView, FacialMeasurements | null>;
 function createEmptyFaceByView(): FaceByView {
   return {
     front: null,
+    left_oblique: null,
+    right_oblique: null,
     left_profile: null,
     right_profile: null
   };
@@ -23,6 +25,8 @@ function createEmptyFaceByView(): FaceByView {
 function createEmptyMeasurementsByView(): MeasurementsByView {
   return {
     front: null,
+    left_oblique: null,
+    right_oblique: null,
     left_profile: null,
     right_profile: null
   };
@@ -64,6 +68,8 @@ interface AnalysisState {
 
 const idleViewStatus = (): Record<PortraitView, AnalysisStatus> => ({
   front: "idle",
+  left_oblique: "idle",
+  right_oblique: "idle",
   left_profile: "idle",
   right_profile: "idle"
 });

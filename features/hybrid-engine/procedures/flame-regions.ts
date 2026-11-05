@@ -207,6 +207,7 @@ export const REGION_ALIASES: Record<string, string[]> = {
   nose: ["nose"],
   temple: ["temple-left", "temple-right"],
   cheek: ["malar-left", "malar-right"],
+  malar: ["malar-left", "malar-right"],
   jaw: ["jawline-left", "jawline-right"],
   "tear-trough": ["tear-trough"],
   forehead: ["forehead"],
@@ -215,10 +216,20 @@ export const REGION_ALIASES: Record<string, string[]> = {
   "brow-lift": ["brow-left", "brow-right"],
   "bunny-lines": ["nose"],
   nasolabial: ["nasolabial-left", "nasolabial-right"],
+  marionette: ["pre-jowl-left", "pre-jowl-right"],
   submalar: ["submalar-left", "submalar-right"],
   "pre-jowl": ["pre-jowl-left", "pre-jowl-right"],
   "lip-upper": ["lip-upper"],
-  "lip-lower": ["lip-lower"]
+  "lip-lower": ["lip-lower"],
+  // Muscle aliases for Botox engine
+  frontalis: ["forehead"],
+  corrugator: ["glabella"],
+  procerus: ["glabella"],
+  "orbicularis-oculi": ["crows-feet-left", "crows-feet-right"],
+  nasalis: ["nose"],
+  dao: ["pre-jowl-left", "pre-jowl-right"],
+  mentalis: ["chin"],
+  masseter: ["jawline-left", "jawline-right"]
 };
 
 export function masksForRegion(regionId: string): FlameRegionMask[] {

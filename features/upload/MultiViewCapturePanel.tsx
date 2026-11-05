@@ -276,7 +276,7 @@ export function MultiViewCapturePanel({
           ))}
         </div>
         <p className="text-[10px] text-muted-foreground">
-          {capturedCount}/3 views · use canvas L/R switch for profile ABC
+          {capturedCount}/{PORTRAIT_VIEWS.length} views · use canvas view switcher to inspect
         </p>
       </div>
     );
@@ -288,19 +288,18 @@ export function MultiViewCapturePanel({
         <OrbitVideoCapture />
         <div className="text-center">
           <h2 className="text-sm font-semibold text-foreground">
-            Fallback: multi-view stills
+            Multi-view clinical captures (5-view protocol)
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Front is required for consultation. Profiles come from the orbit
-            when possible.
+            Frontal, 45° obliques, and 90° profiles provide calibrated depth constraints.
           </p>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            {capturedCount}/3 views captured
+            {capturedCount}/{PORTRAIT_VIEWS.length} views captured
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         {PORTRAIT_VIEWS.map((view) => (
           <CaptureSlot key={view} view={view} required={view === "front"} />
         ))}

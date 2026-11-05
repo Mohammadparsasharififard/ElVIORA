@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
+import { BottomBar } from "@/features/editor/BottomBar";
 import { Canvas } from "@/features/editor/Canvas";
 import { RightSidebar } from "@/features/editor/RightSidebar";
 import { Sidebar } from "@/features/editor/Sidebar";
@@ -14,9 +15,11 @@ import { UploadDropZone } from "@/features/upload/UploadDropZone";
 import { UploadOverlay } from "@/features/upload/UploadOverlay";
 import { PORTRAIT_VIEWS } from "@/features/upload/types";
 import { cn } from "@/lib/cn";
+import { useAnalysisStore } from "@/store/analysis-store";
 import { useBotoxStore } from "@/store/botox-store";
 import { useFillersStore } from "@/store/fillers-store";
 import { useHybridStore } from "@/store/hybrid-store";
+import { useThreadLiftStore } from "@/store/threadlift-store";
 import { useUploadStore } from "@/store/upload-store";
 
 import { BeforeAfterPanel } from "../BeforeAfter/BeforeAfterPanel";
@@ -80,6 +83,19 @@ function Viewport3DPanel() {
   );
   const reconstructionVertexCount = useHybridStore(
     (state) => state.reconstructionVertexCount
+  );
+  const show3DLandmarks = useHybridStore((state) => state.show3DLandmarks);
+  const showAnatomicalMuscles = useHybridStore(
+    (state) => state.showAnatomicalMuscles
+  );
+  const showThreadCurves = useHybridStore((state) => state.showThreadCurves);
+  const showHeatmap = useHybridStore((state) => state.showHeatmap);
+  const setSelected3DRegion = useHybridStore((state) => state.setSelected3DRegion);
+  const face = useAnalysisStore((state) => state.face);
+  const threads = useThreadLiftStore((state) => state.threads);
+  const threadVectors = useMemo(
+    () => threads.filter((t) => t.visible).map((t) => t.vector),
+    [threads]
   );
   const displayMesh = useDeformedMesh();
   // Preload anatomical masks as soon as the 3D workspace mounts so the first
@@ -157,13 +173,21 @@ function Viewport3DPanel() {
         <div className="h-full min-h-[400px] w-full animate-elv-soft-in">
           <ThreeViewport
             mesh={displayMesh}
+            baseMesh={reconstructedMesh}
+            landmarks={face?.landmarks ?? null}
+            threads={threadVectors}
             regionHighlight={regionHighlight}
             wireframe={wireframe}
             projection={projection}
             hdriEnabled={hdriEnabled}
+            show3DLandmarks={show3DLandmarks}
+            showAnatomicalMuscles={showAnatomicalMuscles}
+            showThreadCurves={showThreadCurves}
+            showHeatmap={showHeatmap}
             cameraResetToken={cameraResetToken}
             cameraPreset={cameraPreset}
             cameraPresetToken={cameraPresetToken}
+            onRegionSelect={(regionId) => setSelected3DRegion(regionId)}
             className="h-full w-full"
           />
         </div>
@@ -254,6 +278,7 @@ export function HybridWorkspace() {
         </div>
         <RightSidebar />
       </div>
+      <BottomBar />
     </div>
   );
 }

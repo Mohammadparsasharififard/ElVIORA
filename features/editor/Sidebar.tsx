@@ -17,6 +17,7 @@ import { useUploadStore } from "@/store/upload-store";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
 import { Panel } from "./components/Panel";
+import { PatientAnatomyPanel } from "./PatientAnatomyPanel";
 
 export function Sidebar() {
   const sidebarSection = useWorkspaceStore((state) => state.sidebarSection);
@@ -69,9 +70,21 @@ export function Sidebar() {
       <div className="flex h-9 shrink-0 border-b border-border">
         <button
           type="button"
+          onClick={() => setSidebarSection("patient")}
+          className={cn(
+            "flex-1 text-[10px] font-medium uppercase tracking-wider transition-colors",
+            sidebarSection === "patient"
+              ? "border-b-2 border-primary text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          Patient
+        </button>
+        <button
+          type="button"
           onClick={() => setSidebarSection("procedures")}
           className={cn(
-            "flex-1 text-[11px] font-medium uppercase tracking-wider transition-colors",
+            "flex-1 text-[10px] font-medium uppercase tracking-wider transition-colors",
             sidebarSection === "procedures"
               ? "border-b-2 border-primary text-foreground"
               : "text-muted-foreground hover:text-foreground"
@@ -83,7 +96,7 @@ export function Sidebar() {
           type="button"
           onClick={() => setSidebarSection("history")}
           className={cn(
-            "flex-1 text-[11px] font-medium uppercase tracking-wider transition-colors",
+            "flex-1 text-[10px] font-medium uppercase tracking-wider transition-colors",
             sidebarSection === "history"
               ? "border-b-2 border-primary text-foreground"
               : "text-muted-foreground hover:text-foreground"
@@ -93,7 +106,11 @@ export function Sidebar() {
         </button>
       </div>
 
-      {sidebarSection === "procedures" ? (
+      {sidebarSection === "patient" ? (
+        <Panel title="Patient & Anatomy" className="flex-1 border-0">
+          <PatientAnatomyPanel />
+        </Panel>
+      ) : sidebarSection === "procedures" ? (
         <Panel title="Procedure Library" className="flex-1 border-0">
           <div className="space-y-3 overflow-y-auto p-3">
             <p className="text-xs leading-relaxed text-muted-foreground">

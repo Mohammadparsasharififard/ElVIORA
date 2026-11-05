@@ -21,7 +21,12 @@ export interface ThreeSceneManagerApi {
   pan(deltaX: number, deltaY: number): void;
   zoom(delta: number): void;
   resetCamera(): void;
-  setCameraPreset(preset: "front" | "left_profile" | "right_profile" | "default"): void;
+  setCameraPreset(preset: "front" | "left_oblique" | "right_oblique" | "left_profile" | "right_profile" | "default"): void;
+  setLandmarks(landmarks: Array<{ x: number; y: number; z?: number }> | null, visible: boolean): void;
+  setThreads(threads: import("../core/types").ThreadLiftVector[] | null, visible: boolean): void;
+  setShowMuscles(visible: boolean): void;
+  setHeatmap(enabled: boolean, baseMesh: FaceMeshData | null): void;
+  setOnRegionSelect(cb: ((region: string) => void) | null): void;
   render(): void;
   dispose(): void;
 }
@@ -61,6 +66,15 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
   let pmremGenerator: InstanceType<typeof THREE.PMREMGenerator> | null = null;
   let composer: InstanceType<typeof EffectComposer> | null = null;
   let bloomPass: InstanceType<typeof UnrealBloomPass> | null = null;
+  let landmarksGroup: InstanceType<typeof THREE.Group> | null = null;
+  let threadsGroup: InstanceType<typeof THREE.Group> | null = null;
+  let musclesGroup: InstanceType<typeof THREE.Group> | null = null;
+  let onRegionSelectCallback: ((region: string) => void) | null = null;
+  let raycaster: InstanceType<typeof THREE.Raycaster> | null = null;
+  let pointerStart = { x: 0, y: 0 };
+  let pointerDownTime = 0;
+  let onPointerDownHandler: ((e: PointerEvent) => void) | null = null;
+  let onPointerUpHandler: ((e: PointerEvent) => void) | null = null;
 
   const fitCameraToMesh = (target: InstanceType<typeof THREE.Object3D>) => {
     if (!camera || !controls) {
@@ -948,6 +962,94 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
       applyEnvironment(hdriEnabled);
       meshObject = createPlaceholder();
       scene.add(meshObject);
+
+      landmarksGroup = new THREE.Group();
+      landmarksGroup.name = "landmarksGroup";
+      scene.add(landmarksGroup);
+
+      threadsGroup = new THREE.Group();
+      threadsGroup.name = "threadsGroup";
+      scene.add(threadsGroup);
+
+      musclesGroup = new THREE.Group();
+      musclesGroup.name = "musclesGroup";
+      scene.add(musclesGroup);
+
+      raycaster = new THREE.Raycaster();
+
+      onPointerDownHandler = (e: PointerEvent) => {
+        pointerStart = { x: e.clientX, y: e.clientY };
+        pointerDownTime = performance.now();
+      };
+
+      onPointerUpHandler = (e: PointerEvent) => {
+        const dist = Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y);
+        const duration = performance.now() - pointerDownTime;
+        if (dist > 6 || duration > 500) {
+          return;
+        }
+        if (!camera || !scene || !onRegionSelectCallback) {
+          return;
+        }
+
+        const rect = renderer?.domElement.getBoundingClientRect();
+        if (!rect) return;
+        const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster?.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+        const face = faceMeshFromObject(meshObject);
+        if (!face) return;
+
+        const intersects = raycaster?.intersectObject(face, false);
+        if (intersects && intersects.length > 0) {
+          const pt = intersects[0].point;
+          const box = new THREE.Box3().setFromObject(face);
+          const center = new THREE.Vector3();
+          box.getCenter(center);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const maxDim = Math.max(size.y, 0.01);
+
+          const relX = (pt.x - center.x) / maxDim;
+          const relY = (pt.y - center.y) / maxDim;
+          const absX = Math.abs(relX);
+
+          let regionId = "cheeks";
+          if (relY > 0.3) {
+            regionId = "forehead";
+          } else if (relY > 0.16 && absX < 0.12) {
+            regionId = "glabella";
+          } else if (relY > 0.08 && absX < 0.09) {
+            regionId = "procerus";
+          } else if (relY > 0.05 && absX > 0.28) {
+            regionId = "temples";
+          } else if (relY > 0.02 && absX > 0.22) {
+            regionId = "crows-feet";
+          } else if (relY > -0.05 && absX < 0.12) {
+            regionId = "nose";
+          } else if (relY > -0.12 && absX >= 0.12 && absX < 0.36) {
+            regionId = "malar";
+          } else if (relY > -0.22 && absX >= 0.08 && absX < 0.24) {
+            regionId = "nasolabial";
+          } else if (relY > -0.26 && absX < 0.18) {
+            regionId = "lips";
+          } else if (relY > -0.36 && absX >= 0.10 && absX < 0.26) {
+            regionId = "marionette";
+          } else if (relY > -0.38 && absX >= 0.24) {
+            regionId = "pre-jowl";
+          } else if (relY <= -0.34 && absX < 0.18) {
+            regionId = "chin";
+          } else if (absX >= 0.32) {
+            regionId = "jawline";
+          }
+          onRegionSelectCallback(regionId);
+        }
+      };
+
+      renderer.domElement.addEventListener("pointerdown", onPointerDownHandler);
+      renderer.domElement.addEventListener("pointerup", onPointerUpHandler);
+
       setupComposer(width, height);
 
       controls = new OrbitControls(camera, renderer.domElement);
@@ -982,6 +1084,25 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
         cancelAnimationFrame(animationId);
         animationId = null;
       }
+
+      if (renderer?.domElement) {
+        if (onPointerDownHandler) {
+          renderer.domElement.removeEventListener("pointerdown", onPointerDownHandler);
+        }
+        if (onPointerUpHandler) {
+          renderer.domElement.removeEventListener("pointerup", onPointerUpHandler);
+        }
+      }
+      onPointerDownHandler = null;
+      onPointerUpHandler = null;
+
+      landmarksGroup?.clear();
+      threadsGroup?.clear();
+      musclesGroup?.clear();
+      landmarksGroup = null;
+      threadsGroup = null;
+      musclesGroup = null;
+      raycaster = null;
 
       controls?.dispose();
       controls = null;
@@ -1280,11 +1401,21 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
       const radius = Math.max(size.x, size.y, size.z, 0.5) * 1.8;
 
       const presets: Record<
-        "front" | "left_profile" | "right_profile" | "default",
+        "front" | "left_oblique" | "right_oblique" | "left_profile" | "right_profile" | "default",
         [number, number, number]
       > = {
         default: [center.x, center.y, center.z + radius],
         front: [center.x, center.y, center.z + radius],
+        left_oblique: [
+          center.x + radius * Math.sin(Math.PI / 4),
+          center.y + 0.02,
+          center.z + radius * Math.cos(Math.PI / 4)
+        ],
+        right_oblique: [
+          center.x - radius * Math.sin(Math.PI / 4),
+          center.y + 0.02,
+          center.z + radius * Math.cos(Math.PI / 4)
+        ],
         left_profile: [center.x + radius, center.y + 0.02, center.z + 0.15],
         right_profile: [center.x - radius, center.y + 0.02, center.z + 0.15]
       };
@@ -1294,6 +1425,250 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
       controls?.target.copy(center);
       camera.lookAt(center);
       controls?.update();
+    },
+
+    setLandmarks(landmarks, visible) {
+      if (!landmarksGroup || !scene) {
+        return;
+      }
+      landmarksGroup.clear();
+      if (!visible || !landmarks || landmarks.length === 0) {
+        return;
+      }
+
+      const positions = new Float32Array(landmarks.length * 3);
+      for (let i = 0; i < landmarks.length; i += 1) {
+        positions[i * 3] = landmarks[i].x;
+        positions[i * 3 + 1] = landmarks[i].y;
+        positions[i * 3 + 2] = (landmarks[i].z ?? 0) + 0.005;
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0x38bdf8,
+        size: 0.015,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.9
+      });
+      const points = new THREE.Points(geom, mat);
+      landmarksGroup.add(points);
+    },
+
+    setThreads(threads, visible) {
+      if (!threadsGroup || !scene) {
+        return;
+      }
+      threadsGroup.clear();
+      if (!visible || !threads || threads.length === 0) {
+        return;
+      }
+
+      threads.forEach((thread) => {
+        const entry = new THREE.Vector3(
+          thread.entry.x,
+          thread.entry.y,
+          thread.entry.z + 0.004
+        );
+        const exit = new THREE.Vector3(
+          thread.exit.x,
+          thread.exit.y,
+          thread.exit.z + 0.004
+        );
+
+        const mid = entry
+          .clone()
+          .lerp(exit, 0.5)
+          .add(new THREE.Vector3(0, 0, 0.008));
+        const curve = new THREE.CatmullRomCurve3([entry, mid, exit]);
+        const tubeGeom = new THREE.TubeGeometry(curve, 24, 0.0035, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: 0xc084fc,
+          roughness: 0.3,
+          metalness: 0.2,
+          emissive: 0x9333ea,
+          emissiveIntensity: 0.5
+        });
+        const tube = new THREE.Mesh(tubeGeom, tubeMat);
+        threadsGroup!.add(tube);
+
+        // Entry sphere
+        const entrySphere = new THREE.Mesh(
+          new THREE.SphereGeometry(0.012, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xd8b4fe })
+        );
+        entrySphere.position.copy(entry);
+        threadsGroup!.add(entrySphere);
+
+        // Anchor sphere
+        const exitSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(0.015, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xa855f7 })
+        );
+        exitSphere.position.copy(exit);
+        threadsGroup!.add(exitSphere);
+
+        // Pull vector arrow
+        const pullDir = exit.clone().sub(entry).normalize();
+        const coneGeom = new THREE.ConeGeometry(0.008, 0.024, 8);
+        const coneMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+        const cone = new THREE.Mesh(coneGeom, coneMat);
+        cone.position.copy(entry.clone().lerp(exit, 0.65));
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pullDir);
+        threadsGroup!.add(cone);
+      });
+    },
+
+    setShowMuscles(visible) {
+      if (!musclesGroup || !scene) {
+        return;
+      }
+      musclesGroup.clear();
+      if (!visible || !meshObject) {
+        return;
+      }
+
+      const face = faceMeshFromObject(meshObject);
+      if (!face) {
+        return;
+      }
+
+      const box = new THREE.Box3().setFromObject(face);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const scale = Math.max(size.y, 0.01) * 0.5;
+
+      const muscleZones: Array<{
+        name: string;
+        latin: string;
+        pos: [number, number, number];
+        radius: number;
+      }> = [
+        { name: "Frontalis", latin: "M. Frontalis", pos: [0, 0.42 * scale, 0.48 * scale], radius: 0.14 * scale },
+        { name: "Corrugator L", latin: "M. Corrugator", pos: [-0.18 * scale, 0.32 * scale, 0.58 * scale], radius: 0.07 * scale },
+        { name: "Corrugator R", latin: "M. Corrugator", pos: [0.18 * scale, 0.32 * scale, 0.58 * scale], radius: 0.07 * scale },
+        { name: "Procerus", latin: "M. Procerus", pos: [0, 0.25 * scale, 0.62 * scale], radius: 0.06 * scale },
+        { name: "Orbicularis L", latin: "M. Orbicularis Oculi", pos: [-0.42 * scale, 0.22 * scale, 0.45 * scale], radius: 0.09 * scale },
+        { name: "Orbicularis R", latin: "M. Orbicularis Oculi", pos: [0.42 * scale, 0.22 * scale, 0.45 * scale], radius: 0.09 * scale },
+        { name: "Nasalis", latin: "M. Nasalis", pos: [0, 0.12 * scale, 0.64 * scale], radius: 0.065 * scale },
+        { name: "DAO L", latin: "M. Depressor Anguli Oris", pos: [-0.22 * scale, -0.28 * scale, 0.48 * scale], radius: 0.07 * scale },
+        { name: "DAO R", latin: "M. Depressor Anguli Oris", pos: [0.22 * scale, -0.28 * scale, 0.48 * scale], radius: 0.07 * scale },
+        { name: "Mentalis", latin: "M. Mentalis", pos: [0, -0.46 * scale, 0.52 * scale], radius: 0.08 * scale },
+        { name: "Masseter L", latin: "M. Masseter", pos: [-0.54 * scale, -0.22 * scale, 0.25 * scale], radius: 0.12 * scale },
+        { name: "Masseter R", latin: "M. Masseter", pos: [0.54 * scale, -0.22 * scale, 0.25 * scale], radius: 0.12 * scale }
+      ];
+
+      const discMaterial = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const ringMaterial = new THREE.LineBasicMaterial({
+        color: 0xfb7185,
+        transparent: true,
+        opacity: 0.85
+      });
+
+      muscleZones.forEach((zone) => {
+        const circleGeom = new THREE.CircleGeometry(zone.radius, 24);
+        const disc = new THREE.Mesh(circleGeom, discMaterial);
+        disc.position.set(
+          center.x + zone.pos[0],
+          center.y + zone.pos[1],
+          center.z + zone.pos[2]
+        );
+
+        const edgesGeom = new THREE.EdgesGeometry(circleGeom);
+        const ring = new THREE.LineSegments(edgesGeom, ringMaterial);
+        disc.add(ring);
+
+        musclesGroup!.add(disc);
+      });
+    },
+
+    setHeatmap(enabled, baseMesh) {
+      const face = faceMeshFromObject(meshObject);
+      if (!face) {
+        return;
+      }
+
+      const geometry = face.geometry;
+      const positions = geometry.getAttribute("position");
+      if (!(positions instanceof THREE.BufferAttribute)) {
+        return;
+      }
+      const count = positions.count;
+
+      if (!enabled) {
+        const material = face.material;
+        if (material && !Array.isArray(material)) {
+          (material as InstanceType<typeof THREE.MeshStandardMaterial>).vertexColors = false;
+          (material as InstanceType<typeof THREE.MeshStandardMaterial>).needsUpdate = true;
+        }
+        return;
+      }
+
+      let colors = geometry.getAttribute("color");
+      if (!(colors instanceof THREE.BufferAttribute) || colors.count !== count) {
+        colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+        geometry.setAttribute("color", colors);
+      }
+
+      const array = colors.array as Float32Array;
+      const baseVerts = baseMesh?.vertices;
+      const mmPerUnit = baseMesh?.mmPerUnit ?? 150;
+
+      for (let i = 0; i < count; i += 1) {
+        const x = positions.getX(i);
+        const y = positions.getY(i);
+        const z = positions.getZ(i);
+
+        let deltaMm = 0;
+        if (baseVerts && i * 3 + 2 < baseVerts.length) {
+          const bx = baseVerts[i * 3];
+          const by = baseVerts[i * 3 + 1];
+          const bz = baseVerts[i * 3 + 2];
+          const dist = Math.hypot(x - bx, y - by, z - bz);
+          deltaMm = dist * mmPerUnit;
+        }
+
+        if (deltaMm < 0.15) {
+          array[i * 3] = 0.2;
+          array[i * 3 + 1] = 0.75;
+          array[i * 3 + 2] = 0.6;
+        } else if (deltaMm < 0.8) {
+          const t = (deltaMm - 0.15) / 0.65;
+          array[i * 3] = 0.2 + 0.8 * t;
+          array[i * 3 + 1] = 0.85;
+          array[i * 3 + 2] = 0.2 * (1 - t);
+        } else if (deltaMm < 1.8) {
+          const t = (deltaMm - 0.8) / 1.0;
+          array[i * 3] = 1.0;
+          array[i * 3 + 1] = 0.85 - 0.45 * t;
+          array[i * 3 + 2] = 0.05;
+        } else {
+          const t = Math.min(1, (deltaMm - 1.8) / 2.0);
+          array[i * 3] = 1.0;
+          array[i * 3 + 1] = 0.4 * (1 - t);
+          array[i * 3 + 2] = 0.2 + 0.3 * t;
+        }
+      }
+
+      colors.needsUpdate = true;
+      const material = face.material;
+      if (material && !Array.isArray(material)) {
+        (material as InstanceType<typeof THREE.MeshStandardMaterial>).vertexColors = true;
+        (material as InstanceType<typeof THREE.MeshStandardMaterial>).needsUpdate = true;
+      }
+    },
+
+    setOnRegionSelect(cb) {
+      onRegionSelectCallback = cb;
     },
 
     render() {
@@ -1310,6 +1685,25 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
         cancelAnimationFrame(animationId);
         animationId = null;
       }
+
+      if (renderer?.domElement) {
+        if (onPointerDownHandler) {
+          renderer.domElement.removeEventListener("pointerdown", onPointerDownHandler);
+        }
+        if (onPointerUpHandler) {
+          renderer.domElement.removeEventListener("pointerup", onPointerUpHandler);
+        }
+      }
+      onPointerDownHandler = null;
+      onPointerUpHandler = null;
+
+      landmarksGroup?.clear();
+      threadsGroup?.clear();
+      musclesGroup?.clear();
+      landmarksGroup = null;
+      threadsGroup = null;
+      musclesGroup = null;
+      raycaster = null;
 
       controls?.dispose();
       controls = null;

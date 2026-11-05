@@ -15,11 +15,15 @@ export interface FillerVolumeRange {
 
 export const FILLER_VOLUME_RANGES: Record<FillerRegionId, FillerVolumeRange> =
   {
-    // Aligned to “Facial Filler Diagram” course dosing (planning ranges).
+    // Aligned to clinical aesthetics reference dosing (planning ranges).
     lip: { minMl: 0.4, maxMl: 1.0, typicalMl: 0.7 },
     cheek: { minMl: 0.5, maxMl: 2.0, typicalMl: 1.0 },
+    malar: { minMl: 0.5, maxMl: 1.5, typicalMl: 0.8 },
     jaw: { minMl: 0.5, maxMl: 2.0, typicalMl: 1.0 },
     chin: { minMl: 0.5, maxMl: 2.0, typicalMl: 1.0 },
+    nasolabial: { minMl: 0.3, maxMl: 1.2, typicalMl: 0.6 },
+    marionette: { minMl: 0.2, maxMl: 0.8, typicalMl: 0.4 },
+    "pre-jowl": { minMl: 0.4, maxMl: 1.2, typicalMl: 0.7 },
     temple: { minMl: 0.3, maxMl: 1.0, typicalMl: 0.5 },
     nose: { minMl: 0.05, maxMl: 0.4, typicalMl: 0.15 },
     "tear-trough": { minMl: 0.05, maxMl: 0.3, typicalMl: 0.1 }
@@ -186,6 +190,42 @@ export function recommendFiller(
         );
       }
     }
+  }
+
+  if (regionId === "malar") {
+    projection = 55;
+    softness = 60;
+    volumeMl = range.typicalMl;
+    rationale.push(
+      "Malar apex support enhances zygomatic prominence and midface contour projection."
+    );
+  }
+
+  if (regionId === "nasolabial") {
+    projection = 40;
+    softness = 68;
+    volumeMl = range.typicalMl;
+    rationale.push(
+      "Deep pyriform aperture and medial fold volume restoration to soften dynamic fold depth."
+    );
+  }
+
+  if (regionId === "marionette") {
+    projection = 35;
+    softness = 70;
+    volumeMl = range.typicalMl;
+    rationale.push(
+      "Melomental fold support restoring vertical perioral transition."
+    );
+  }
+
+  if (regionId === "pre-jowl") {
+    projection = 45;
+    softness = 65;
+    volumeMl = range.typicalMl;
+    rationale.push(
+      "Pre-jowl sulcus filler restores linear jawline continuity anterior to jowl descent."
+    );
   }
 
   if (regionId === "temple") {

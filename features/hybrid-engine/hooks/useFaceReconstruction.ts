@@ -15,6 +15,7 @@ import { getEngineRegistry } from "@/lib/engine-registry";
 import { agentDebugLog } from "@/lib/agent-debug-log";
 import { useAnalysisStore } from "@/store/analysis-store";
 import { useHybridStore } from "@/store/hybrid-store";
+import { usePatientStore } from "@/store/patient-store";
 import { useUploadStore } from "@/store/upload-store";
 
 async function applyMeshResult(opts: {
@@ -42,6 +43,7 @@ async function applyMeshResult(opts: {
 
   registry.mesh.loadMesh(opts.mesh);
   setReconstructedMesh({ ...opts.mesh });
+  usePatientStore.getState().setBaselineMesh(opts.mesh);
   setReconstructionSource(opts.source);
   setReconstructionVertexCount(opts.vertexCount);
   setReconstructionWarning(opts.warning);

@@ -42,6 +42,11 @@ const BOTOX_REGIONS: Record<
     radius: 0.06,
     mode: "relax"
   },
+  procerus: {
+    landmarkIndices: [168, 6, 197],
+    radius: 0.05,
+    mode: "relax"
+  },
   "crows-feet": {
     landmarkIndices: [33, 133, 263, 362],
     radius: 0.07,
@@ -56,6 +61,21 @@ const BOTOX_REGIONS: Record<
     landmarkIndices: [70, 63, 105, 300, 293, 334],
     radius: 0.08,
     mode: "elevate"
+  },
+  dao: {
+    landmarkIndices: [214, 212, 57, 434, 432, 287],
+    radius: 0.065,
+    mode: "relax"
+  },
+  mentalis: {
+    landmarkIndices: [152, 175, 199, 200],
+    radius: 0.07,
+    mode: "relax"
+  },
+  masseter: {
+    landmarkIndices: [172, 136, 150, 379, 397],
+    radius: 0.1,
+    mode: "relax"
   }
 };
 

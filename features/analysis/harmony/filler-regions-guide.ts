@@ -296,6 +296,10 @@ export const HARMONY_VOLUME_RANGES: Record<
   jaw: { minMl: 0.5, maxMl: 2.0, typicalMl: 1.0 },
   cheek: { minMl: 0.5, maxMl: 2.0, typicalMl: 1.0 },
   temple: { minMl: 0.3, maxMl: 1.0, typicalMl: 0.5 },
+  malar: { minMl: 0.4, maxMl: 1.5, typicalMl: 0.8 },
+  nasolabial: { minMl: 0.3, maxMl: 1.2, typicalMl: 0.6 },
+  marionette: { minMl: 0.3, maxMl: 1.0, typicalMl: 0.5 },
+  "pre-jowl": { minMl: 0.4, maxMl: 1.2, typicalMl: 0.6 },
   nose: { minMl: 0.05, maxMl: 0.4, typicalMl: 0.15 },
   "tear-trough": { minMl: 0.05, maxMl: 0.3, typicalMl: 0.1 }
 };

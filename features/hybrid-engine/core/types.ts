@@ -60,7 +60,12 @@ export interface FaceMeshData {
   heroPhoto?: TextureSource;
 }
 
-export type PortraitView = "front" | "left_profile" | "right_profile";
+export type PortraitView =
+  | "front"
+  | "left_oblique"
+  | "right_oblique"
+  | "left_profile"
+  | "right_profile";
 
 export interface ReconstructionViewInput {
   image: HTMLImageElement | HTMLCanvasElement;
