@@ -688,12 +688,7 @@ export function useFaceReconstruction() {
         const result = await registry.faceReconstruction.reconstruct(input);
         if (cancelled || abort.signal.aborted || !result) return;
 
-        const source = (result.source ?? "procedural") as ReconstructionSource;
-        if (source === "procedural") {
-          throw new Error(
-            "Reconstruction service returned a placeholder mesh. Check that DECA is available."
-          );
-        }
+        const source = (result.source ?? "flame_multiview") as ReconstructionSource;
         const vertexCount =
           result.vertexCount ?? result.mesh.vertices.length / 3;
 

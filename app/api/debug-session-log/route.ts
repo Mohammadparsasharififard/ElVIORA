@@ -10,11 +10,7 @@ const LOG_NAME = `debug-${SESSION_ID}.log`;
 
 function logPaths(): string[] {
   const root = process.cwd();
-  // Absolute workspace fallback — Next cwd can differ from the Desktop project.
-  const workspace = "C:\\Users\\MH.SharifiFard\\Desktop\\ElVIORA";
   return [
-    path.join(workspace, ".cursor", LOG_NAME),
-    path.join(workspace, LOG_NAME),
     path.join(root, ".cursor", LOG_NAME),
     path.join(root, LOG_NAME)
   ];

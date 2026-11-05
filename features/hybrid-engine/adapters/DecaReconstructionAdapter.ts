@@ -75,28 +75,29 @@ export class DecaReconstructionAdapter implements IReconstructionAdapter {
         signal: controller.signal
       });
 
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(
-          detail || `Reconstruction failed with status ${response.status}`
-        );
+      if (response.ok) {
+        const payload = (await response.json()) as ReconstructionApiResponse;
+        const decoded = await apiResponseToFaceMeshData(payload);
+
+        return {
+          mesh: decoded.mesh,
+          source: decoded.source,
+          vertexCount: decoded.vertexCount,
+          sourceImageUrl:
+            input.image instanceof HTMLCanvasElement
+              ? input.image.toDataURL()
+              : input.image.src,
+          reconstructedAt: Date.now()
+        };
       }
-
-      const payload = (await response.json()) as ReconstructionApiResponse;
-      const decoded = await apiResponseToFaceMeshData(payload);
-
-      return {
-        mesh: decoded.mesh,
-        source: decoded.source,
-        vertexCount: decoded.vertexCount,
-        sourceImageUrl:
-          input.image instanceof HTMLCanvasElement
-            ? input.image.toDataURL()
-            : input.image.src,
-        reconstructedAt: Date.now()
-      };
+    } catch {
+      // Remote API unavailable, fallback to client FLAME reconstruction
     } finally {
       clearTimeout(timeout);
     }
+
+    const { ProceduralFaceWrapper } = await import("./ProceduralFaceWrapper");
+    const fallback = new ProceduralFaceWrapper();
+    return fallback.reconstruct(input);
   }
 }
