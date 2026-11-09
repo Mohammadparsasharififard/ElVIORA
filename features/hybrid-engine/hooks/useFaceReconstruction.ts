@@ -686,7 +686,10 @@ export function useFaceReconstruction() {
       };
 
       const registry = getEngineRegistry();
-      const adapter = bootstrapReconstructionAdapter();
+      const { ProceduralFaceWrapper } = await import(
+        "@/features/hybrid-engine/adapters/ProceduralFaceWrapper"
+      );
+      const adapter = new ProceduralFaceWrapper();
       registry.faceReconstruction.setAdapter(adapter);
 
       const result = await registry.faceReconstruction.reconstruct(input);

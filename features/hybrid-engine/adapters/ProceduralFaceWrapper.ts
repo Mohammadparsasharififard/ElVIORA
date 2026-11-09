@@ -83,50 +83,81 @@ function bakeFaceTexture(
   ctx.fillStyle = radialBg;
   ctx.fillRect(0, 0, 1024, 1024);
 
-  // 4. Crop patient face and draw onto FLAME UV face zone
-  // FLAME face bounds in UV:
-  // u in [0.24, 0.76], v in [0.08, 0.85]
-  // In canvas with flipY=true:
-  // Forehead: Y ~ 160, Nose: Y ~ 550, Chin: Y ~ 930
-  // Left Cheek: X ~ 240, Right Cheek: X ~ 784
-  const targetX = 240;
-  const targetY = 160;
-  const targetW = 544;
-  const targetH = 770;
+  // 4. Draw patient face onto FLAME UV face zone with exact landmark alignment
+  if (landmarks && landmarks.length >= 100) {
+    // Landmark-guided rigid affine alignment:
+    // Align patient's eye pupils and axis directly to FLAME canonical UV coords:
+    // Pupil R (camera-left, lm 468/33): X = 386, Y = 397
+    // Pupil L (camera-right, lm 473/263): X = 632, Y = 397
+    // Target eye midpoint: (509, 397), Target distance: 246 px
+    const rePupil = landmarks[468] ?? landmarks[33] ?? { x: 0.36, y: 0.38, z: 0 };
+    const lePupil = landmarks[473] ?? landmarks[263] ?? { x: 0.64, y: 0.38, z: 0 };
 
-  let srcX = 0;
-  let srcY = 0;
-  let srcW = image.width;
-  let srcH = image.height;
+    const reX = rePupil.x * image.width;
+    const reY = rePupil.y * image.height;
+    const leX = lePupil.x * image.width;
+    const leY = lePupil.y * image.height;
 
-  if (landmarks && landmarks.length > 0) {
-    const bbox = getFaceBBoxPixels(landmarks, image.width, image.height);
-    const padX = bbox.width * 0.12;
-    const padY = bbox.height * 0.08;
-    srcX = Math.max(0, bbox.minX - padX);
-    srcY = Math.max(0, bbox.minY - padY);
-    srcW = Math.min(image.width - srcX, bbox.width + padX * 2);
-    srcH = Math.min(image.height - srcY, bbox.height + padY * 2);
+    const eyeMidX = (reX + leX) * 0.5;
+    const eyeMidY = (reY + leY) * 0.5;
+
+    const dx = leX - reX;
+    const dy = leY - reY;
+    const eyeDist = Math.max(10, Math.hypot(dx, dy));
+    const angle = Math.atan2(dy, dx);
+
+    const targetMidX = 509;
+    const targetMidY = 397;
+    const targetDist = 246;
+    const scale = targetDist / eyeDist;
+
+    ctx.save();
+    // Anatomical cranial face mask with soft boundary
+    ctx.beginPath();
+    ctx.ellipse(509, 545, 275, 385, 0, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    ctx.translate(targetMidX, targetMidY);
+    ctx.rotate(-angle);
+    ctx.scale(scale, scale);
+    ctx.drawImage(image, -eyeMidX, -eyeMidY);
+    ctx.restore();
+  } else {
+    // Fallback if no landmarks detected: calibrated box framing
+    let srcX = 0;
+    let srcY = 0;
+    let srcW = image.width;
+    let srcH = image.height;
+
+    if (landmarks && landmarks.length > 0) {
+      const bbox = getFaceBBoxPixels(landmarks, image.width, image.height);
+      const padX = bbox.width * 0.12;
+      const padY = bbox.height * 0.08;
+      srcX = Math.max(0, bbox.minX - padX);
+      srcY = Math.max(0, bbox.minY - padY);
+      srcW = Math.min(image.width - srcX, bbox.width + padX * 2);
+      srcH = Math.min(image.height - srcY, bbox.height + padY * 2);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(509, 545, 275, 385, 0, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(image, srcX, srcY, srcW, srcH, 236, 240, 546, 650);
+    ctx.restore();
   }
-
-  ctx.save();
-  // Feathered elliptical clipping path aligned with cranial FLAME geometry
-  ctx.beginPath();
-  ctx.ellipse(512, 545, 265, 380, 0, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-
-  ctx.drawImage(image, srcX, srcY, srcW, srcH, targetX, targetY, targetW, targetH);
-  ctx.restore();
 
   // Subtle boundary softening to seamlessly blend with cranial skin tone
   ctx.save();
-  const vignette = ctx.createRadialGradient(512, 545, 230, 512, 545, 290);
+  const vignette = ctx.createRadialGradient(509, 545, 235, 509, 545, 285);
   vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, `rgba(${skinR}, ${skinG}, ${skinB}, 0.85)`);
+  vignette.addColorStop(0.65, `rgba(${skinR}, ${skinG}, ${skinB}, 0.55)`);
+  vignette.addColorStop(1, `rgba(${skinR}, ${skinG}, ${skinB}, 0.95)`);
   ctx.fillStyle = vignette;
   ctx.beginPath();
-  ctx.ellipse(512, 545, 280, 390, 0, 0, Math.PI * 2);
+  ctx.ellipse(509, 545, 285, 395, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -185,8 +216,8 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
       const jawRatio = measuredJawWidth / Math.max(0.05, measuredWidth);
       const jawScale = Math.min(1.08, Math.max(0.92, jawRatio / 0.68));
 
-      // Neutral eye level in FLAME is around Y = 1.48
-      const eyeLevelY = 1.48;
+      // Neutral eye level in FLAME is around Y = 1.51
+      const eyeLevelY = 1.51;
 
       for (let i = 0; i < unwrappedCount; i += 1) {
         const x = vertices[i * 3];
@@ -205,13 +236,13 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
         }
 
         // 3. Subtle chin projection (capped at ~1.5mm)
-        if (y < 1.35 && Math.abs(x) < 0.04) {
+        if (y < 1.37 && Math.abs(x) < 0.04) {
           const chinDepth = Math.min(0.012, Math.max(-0.008, -chin.z * 0.02));
           nz += chinDepth;
         }
 
         // 4. Subtle nose projection (capped at ~1.5mm)
-        if (y > 1.41 && y < 1.49 && Math.abs(x) < 0.03) {
+        if (y > 1.46 && y < 1.53 && Math.abs(x) < 0.03) {
           const noseProtrusion = Math.min(0.015, Math.max(-0.005, -noseTip.z * 0.025));
           nz += noseProtrusion;
         }
