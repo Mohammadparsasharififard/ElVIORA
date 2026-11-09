@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ChangeEvent } from "react";
-import { Camera, Upload } from "lucide-react";
+import { Camera, Upload, User } from "lucide-react";
 
 import { ACCEPT_ATTRIBUTE } from "@/features/upload/constants";
 import { OrbitVideoCapture } from "@/features/upload/OrbitVideoCapture";
@@ -75,6 +75,24 @@ export function UploadOverlay({ className }: UploadOverlayProps) {
         </div>
 
         <div className="mt-3 flex justify-center gap-3 text-[11px]">
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={async () => {
+              try {
+                const res = await fetch("/smoke/face.jpg");
+                const blob = await res.blob();
+                await useUploadStore.getState().uploadBlob(blob, "demo-patient.jpg", "front");
+              } catch (e) {
+                console.error("Failed to load demo portrait:", e);
+              }
+            }}
+            className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:text-primary/80 hover:underline disabled:opacity-50"
+            title="Load standard evaluation portrait"
+          >
+            <User className="h-3 w-3" />
+            Load sample
+          </button>
           <button
             type="button"
             disabled={isProcessing}
