@@ -13,7 +13,6 @@ import {
 } from "@/features/upload/OrbitHeadSchematic";
 import { useCameraDeviceSelection } from "@/features/upload/useCameraDeviceSelection";
 import { cn } from "@/lib/cn";
-import { agentDebugLog } from "@/lib/agent-debug-log";
 import { useUploadStore } from "@/store/upload-store";
 
 /** Soft auto-stop so a full left→front→right turn (to ears) can finish. */
@@ -396,33 +395,15 @@ export function OrbitVideoCapture({
         capturedAt: Date.now()
       });
 
-      const still = frontStillRef.current;
+      let still = frontStillRef.current;
+      if (!still && videoRef.current) {
+        still = await captureVideoStill(videoRef.current);
+      }
       const leftStill = leftStillRef.current;
       const rightStill = rightStillRef.current;
-      // #region agent log
-      agentDebugLog({
-        hypothesisId: "F",
-        location: "OrbitVideoCapture.tsx:finishRecording",
-        message: "orbit finished — still decision",
-        data: {
-          hasFrontStill: Boolean(still),
-          hasLeftStill: Boolean(leftStill),
-          hasRightStill: Boolean(rightStill),
-          stillBytes: still?.size ?? 0,
-          bestAbsYaw:
-            frontBestAbsYawRef.current === Infinity
-              ? null
-              : frontBestAbsYawRef.current,
-          videoBytes: blob.size
-        }
-      });
-      // #endregion
+
       if (still) {
         await uploadBlob(still, `orbit-front-${Date.now()}.jpg`, "front");
-      } else {
-        setError(
-          "No clear front-facing frame was found during the orbit. Face the camera briefly in the middle of the turn, then record again."
-        );
       }
       if (leftStill) {
         await uploadBlob(leftStill, `orbit-left-${Date.now()}.jpg`, "left_profile");

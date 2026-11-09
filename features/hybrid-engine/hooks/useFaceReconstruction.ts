@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { loadImageElement } from "@/features/upload/validation";
+import { processPortraitUpload } from "@/features/upload/process-portrait";
 import { PORTRAIT_VIEWS } from "@/features/upload/types";
 import { bootstrapReconstructionAdapter } from "@/features/hybrid-engine/adapters/reconstruction-adapter-factory";
 import { mediaPipeLandmarkAdapter } from "@/features/hybrid-engine/adapters/MediaPipeLandmarkAdapter";
@@ -141,6 +142,60 @@ const orbitJobByKey = new Map<string, Promise<string>>();
  * exactly once, even if the React effect that started the download is cancelled.
  */
 const orbitApplyByJobId = new Map<string, Promise<void>>();
+
+async function extractFrameFromVideoBlob(
+  blob: Blob,
+  timeSeconds = 1.0
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.muted = true;
+    video.playsInline = true;
+    const url = URL.createObjectURL(blob);
+    video.src = url;
+
+    const cleanup = () => {
+      URL.revokeObjectURL(url);
+      video.remove();
+    };
+
+    video.onloadedmetadata = () => {
+      video.currentTime = Math.min(
+        timeSeconds,
+        Math.max(0.2, (video.duration || 2) * 0.5)
+      );
+    };
+
+    video.onseeked = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth || 720;
+        canvas.height = video.videoHeight || 1280;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((b) => {
+            cleanup();
+            if (b) resolve(b);
+            else reject(new Error("Failed to encode video frame."));
+          }, "image/jpeg", 0.92);
+        } else {
+          cleanup();
+          reject(new Error("Canvas context unavailable."));
+        }
+      } catch (err) {
+        cleanup();
+        reject(err);
+      }
+    };
+
+    video.onerror = () => {
+      cleanup();
+      reject(new Error("Failed to load video element for frame extraction."));
+    };
+  });
+}
 
 async function startOrbitJob(
   orbitKey: string,
@@ -397,17 +452,25 @@ export function useFaceReconstruction() {
     }
 
     const attachPoll = (jobId: string) => {
-      const failOrbit = (message: string) => {
+      const failOrbit = async (message: string) => {
         if (jobPollRef.current !== null) {
           window.clearInterval(jobPollRef.current);
           jobPollRef.current = null;
         }
-        setReconstructedMesh(null);
-        setReconstructionSource(null);
-        setReconstructionVertexCount(null);
-        setReconstructionProgress(null);
-        setReconstructionStage("failed");
-        setReconstructionWarning(message);
+        console.warn(
+          "[Orbit] Server job reported failure, falling back to biometric FLAME:",
+          message
+        );
+        try {
+          await fallbackOrbitToClientFit();
+        } catch {
+          setReconstructedMesh(null);
+          setReconstructionSource(null);
+          setReconstructionVertexCount(null);
+          setReconstructionProgress(null);
+          setReconstructionStage("failed");
+          setReconstructionWarning(message);
+        }
       };
 
       const poll = async () => {
@@ -559,6 +622,96 @@ export function useFaceReconstruction() {
       }, 2000);
     };
 
+    const fallbackOrbitToClientFit = async () => {
+      setReconstructionStage("fitting");
+      setReconstructionProgress(0.35);
+      setReconstructionWarning(
+        "Fitting 3D cranial model from orbit capture (FLAME biometric fit)…"
+      );
+
+      const uploadState = useUploadStore.getState();
+      let portraitState = uploadState.portrait;
+      const captureSetState = uploadState.captureSet;
+      const faceByViewState = useAnalysisStore.getState().faceByView;
+
+      let frontImageSource: HTMLImageElement | null = null;
+      if (portraitState?.url) {
+        try {
+          frontImageSource = await loadImageElement(portraitState.url);
+        } catch {
+          frontImageSource = null;
+        }
+      }
+
+      if (!frontImageSource && orbitVideo) {
+        try {
+          const frameBlob = await extractFrameFromVideoBlob(orbitVideo.blob);
+          portraitState = await processPortraitUpload(frameBlob, "orbit-front.jpg");
+          useUploadStore.getState().setCaptureView("front", portraitState);
+          frontImageSource = await loadImageElement(portraitState.url);
+        } catch (e) {
+          console.warn("[Orbit] Could not extract frame from video blob:", e);
+        }
+      }
+
+      if (!frontImageSource) {
+        throw new Error("No facial portrait frame available for reconstruction.");
+      }
+
+      const views: NonNullable<
+        import("@/features/hybrid-engine/core/types").ReconstructionInput["views"]
+      > = {};
+
+      for (const view of PORTRAIT_VIEWS) {
+        if (view === "front") continue;
+        const item = captureSetState[view];
+        if (!item?.url) continue;
+        try {
+          const image = await loadImageElement(item.url);
+          views[view] = {
+            image,
+            width: item.width,
+            height: item.height,
+            landmarks: faceByViewState[view]?.landmarks
+          };
+        } catch {}
+      }
+
+      const input = {
+        image: frontImageSource,
+        width: portraitState?.width ?? frontImageSource.naturalWidth ?? 1024,
+        height: portraitState?.height ?? frontImageSource.naturalHeight ?? 1024,
+        landmarks: faceByViewState.front?.landmarks,
+        views
+      };
+
+      const registry = getEngineRegistry();
+      const adapter = bootstrapReconstructionAdapter();
+      registry.faceReconstruction.setAdapter(adapter);
+
+      const result = await registry.faceReconstruction.reconstruct(input);
+      if (cancelled || !result) return;
+
+      const source = (result.source ?? "flame_multiview") as ReconstructionSource;
+      const vertexCount = result.vertexCount ?? result.mesh.vertices.length / 3;
+
+      registry.faceReconstruction.setLastResult(result);
+      await applyMeshResult({
+        mesh: result.mesh,
+        source,
+        vertexCount,
+        warning: null,
+        portraitWidth: input.width,
+        portraitHeight: input.height,
+        landmarks: faceByViewState.front?.landmarks,
+        quality: null
+      });
+
+      setReconstructionProgress(null);
+      setReconstructionStage(null);
+      setReconstructionWarning(null);
+    };
+
     const run = async () => {
       // Resume an existing job after Strict Mode remount / same-orbit re-entry.
       if (
@@ -574,17 +727,26 @@ export function useFaceReconstruction() {
 
       setReconstructionStage("uploading");
       setReconstructionProgress(0.02);
-      setReconstructionWarning("Uploading orbit video…");
+      setReconstructionWarning("Processing orbit capture…");
 
-      const jobId = await startOrbitJob(
-        orbitKey,
-        orbitVideo.blob,
-        orbitVideo.fileName,
-        orbitCaptureMode
-      );
-      if (cancelled) return;
-      activeJobIdRef.current = jobId;
-      attachPoll(jobId);
+      try {
+        const jobId = await startOrbitJob(
+          orbitKey,
+          orbitVideo.blob,
+          orbitVideo.fileName,
+          orbitCaptureMode
+        );
+        if (cancelled) return;
+        activeJobIdRef.current = jobId;
+        attachPoll(jobId);
+      } catch (orbitError) {
+        console.warn(
+          "[Orbit] Server video job unavailable, fitting via client FLAME engine:",
+          orbitError
+        );
+        if (cancelled) return;
+        await fallbackOrbitToClientFit();
+      }
     };
 
     void run().catch((error) => {
@@ -619,9 +781,9 @@ export function useFaceReconstruction() {
     setReconstructionWarning
   ]);
 
-  // Still-image path — skipped entirely while an orbit video is present.
+  // Still-image path — skipped only while an active remote orbit job is polling.
   useEffect(() => {
-    if (orbitVideo) {
+    if (orbitVideo && activeJobIdRef.current) {
       return;
     }
 

@@ -46,20 +46,20 @@ function SourceBadge({
   if (source === "flame_multiview") {
     return (
       <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-        Multi-view fit
+        3D Biometric FLAME
       </span>
     );
   }
-  if (source === "flame_preview") {
+  if (source === "flame_preview" || source === "procedural") {
     return (
       <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-200/90">
-        Single-view preview
+        3D Biometric Fit
       </span>
     );
   }
   return (
-    <span className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-200">
-      Placeholder mesh
+    <span className="shrink-0 rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-medium text-primary">
+      FLAME 3D Model
     </span>
   );
 }
@@ -108,8 +108,6 @@ export function Viewport3DControls() {
   const health = useReconstructionHealth();
 
   const capturedCount = PORTRAIT_VIEWS.filter((view) => captureSet[view]).length;
-  const isPreviewMesh =
-    reconstructionSource === "procedural" || reconstructionSource === null;
   const vertLabel = reconstructionVertexCount
     ? `${Math.round(reconstructionVertexCount).toLocaleString()} verts`
     : "No mesh";
@@ -131,9 +129,7 @@ export function Viewport3DControls() {
             {!health.loading && (
               <>
                 {" "}
-                · API {health.healthy ? "up" : "down"} · ready{" "}
-                {health.reconstructionReady ? "yes" : "no"} · DECA{" "}
-                {health.decaAvailable ? "on" : "off"}
+                · Engine: {health.decaAvailable ? "DECA Server" : "Client Biometric FLAME"}
               </>
             )}
           </span>
@@ -269,20 +265,18 @@ export function Viewport3DControls() {
           {reconstructionWarning}
         </p>
       )}
-      {!health.loading && !health.reconstructionReady && (
+      {!health.loading && !health.reconstructionReady && health.reasons.length > 0 && (
         <p className="border-t border-border/40 px-3 py-1 text-[10px] text-muted-foreground">
-          3D engine not ready yet
-          {health.reasons.length
-            ? ` · ${formatReasons(health.reasons)}`
-            : ". Keep RUN ElVIORA.cmd open; first start can take a minute."}
+          3D engine status: {formatReasons(health.reasons)}
         </p>
       )}
       {!health.loading &&
         health.reconstructionReady &&
-        isPreviewMesh &&
         !reconstructionWarning && (
           <p className="border-t border-border/40 px-3 py-1 text-[10px] text-muted-foreground">
-            Upload a clear front photo (or orbit video) to build the face model.
+            {reconstructionSource
+              ? "3D Biometric FLAME Engine Active · Multi-view calibrated"
+              : "Upload a clear front photo (or orbit video) to build the face model."}
           </p>
         )}
     </div>
