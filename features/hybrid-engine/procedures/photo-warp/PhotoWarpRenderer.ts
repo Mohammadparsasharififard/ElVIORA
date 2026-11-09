@@ -80,7 +80,10 @@ export async function createPhotoWarpRenderer(): Promise<PhotoWarpRenderer> {
   let photoSource: TextureSource | null = null;
 
   const backgroundGeometry = new THREE.BufferGeometry();
-  const backgroundMaterial = new THREE.MeshBasicMaterial({ depthWrite: false });
+  const backgroundMaterial = new THREE.MeshBasicMaterial({
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
   const background = new THREE.Mesh(backgroundGeometry, backgroundMaterial);
   background.frustumCulled = false;
   scene.add(background);
@@ -210,6 +213,11 @@ export async function createPhotoWarpRenderer(): Promise<PhotoWarpRenderer> {
       const context = output.getContext("2d");
       if (!context) {
         return null;
+      }
+      try {
+        context.drawImage(photo as CanvasImageSource, 0, 0, width, height);
+      } catch {
+        // if photo is not directly drawable, canvas still provides the rendered frame
       }
       context.drawImage(canvas, 0, 0);
       return output;

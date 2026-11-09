@@ -16,7 +16,7 @@ import {
 import { ClinicalConsultationReport } from "@/features/reports/ClinicalConsultationReport";
 import { cn } from "@/lib/cn";
 import { useBotoxStore } from "@/store/botox-store";
-import { useFillersStore } from "@/store/fillers-store";
+import { getFillerVolumeMl, useFillersStore } from "@/store/fillers-store";
 import { usePatientStore } from "@/store/patient-store";
 import { useThreadLiftStore } from "@/store/threadlift-store";
 
@@ -45,7 +45,7 @@ export function BottomBar() {
 
   const totalProcedures =
     activeFillers.length + activeBotox.length + activeThreads.length;
-  const totalFillerVolume = activeFillers.reduce((acc, f) => acc + f.amount, 0);
+  const totalFillerVolume = activeFillers.reduce((acc, f) => acc + getFillerVolumeMl(f), 0);
   const totalBotoxUnits = activeBotox.reduce((acc, b) => acc + b.units, 0);
 
   const handleQuickSave = () => {
@@ -81,7 +81,7 @@ export function BottomBar() {
               <Syringe className="h-2.5 w-2.5" />
               <span className="font-medium">{filler.label}</span>
               <span className="font-mono text-[10px] opacity-80">
-                {filler.amount.toFixed(1)}mL
+                {getFillerVolumeMl(filler).toFixed(1)} mL
               </span>
               <button
                 type="button"

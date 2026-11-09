@@ -30,14 +30,37 @@ function createFillerId(regionId: FillerRegionId): string {
   return `filler-${regionId}-${Date.now()}`;
 }
 
-function mlToAmount(regionId: FillerRegionId, volumeMl: number): number {
+export function mlToAmount(regionId: FillerRegionId, volumeMl: number): number {
   if (volumeMl <= 0) {
     return 0;
   }
 
   const range = FILLER_VOLUME_RANGES[regionId];
-  const normalized = (volumeMl - range.minMl) / (range.maxMl - range.minMl);
+  if (!range) {
+    return Math.min(90, Math.max(15, Math.round(volumeMl * 40)));
+  }
+  const normalized = (volumeMl - range.minMl) / Math.max(0.1, range.maxMl - range.minMl);
   return Math.min(90, Math.max(15, Math.round(20 + normalized * 65)));
+}
+
+export function amountToVolumeMl(regionId: FillerRegionId, amount: number): number {
+  if (amount <= 0) {
+    return 0;
+  }
+  const range = FILLER_VOLUME_RANGES[regionId];
+  if (!range) {
+    return Math.round(Math.min(2.5, Math.max(0.2, (amount / 100) * 1.5)) * 10) / 10;
+  }
+  const normalized = Math.min(1, Math.max(0, (amount - 15) / 65));
+  const ml = range.minMl + normalized * (range.maxMl - range.minMl);
+  return Math.round(ml * 10) / 10;
+}
+
+export function getFillerVolumeMl(filler: FillerProcedure): number {
+  if (filler.recommendation?.volumeMl !== undefined && filler.recommendation.volumeMl > 0) {
+    return filler.recommendation.volumeMl;
+  }
+  return amountToVolumeMl(filler.regionId, filler.amount);
 }
 
 export const useFillersStore = create<FillersState>((set, get) => ({

@@ -171,12 +171,19 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
       const measuredWidth = Math.max(0.1, rightCheek.x - leftCheek.x);
       const measuredJawWidth = Math.max(0.08, rightJaw.x - leftJaw.x);
 
-      // Typical ratios
-      const jawRatio = measuredJawWidth / measuredWidth; // normal ~ 0.68
+      // Canonical facial proportions
+      // Facial index (height / bizygomatic width): standard canonical ~ 1.32
+      const facialIndex = measuredHeight / Math.max(0.05, measuredWidth);
+      const canonicalIndex = 0.58 / 0.44; // ~1.318
+      const aspectDev = Math.min(1.15, Math.max(0.85, facialIndex / canonicalIndex));
 
-      const scaleX = Math.min(1.25, Math.max(0.8, measuredWidth / 0.44));
-      const scaleY = Math.min(1.25, Math.max(0.8, measuredHeight / 0.58));
-      const jawScale = Math.min(1.3, Math.max(0.75, jawRatio / 0.68));
+      // Subtle, anatomically bounded adjustment (±6% max)
+      const scaleY = Math.min(1.06, Math.max(0.94, Math.sqrt(aspectDev)));
+      const scaleX = Math.min(1.06, Math.max(0.94, 1 / scaleY));
+
+      // Jaw-to-cheek width ratio (canonical ~ 0.68) bounded within ±8%
+      const jawRatio = measuredJawWidth / Math.max(0.05, measuredWidth);
+      const jawScale = Math.min(1.08, Math.max(0.92, jawRatio / 0.68));
 
       // Neutral eye level in FLAME is around Y = 1.48
       const eyeLevelY = 1.48;
@@ -186,26 +193,26 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
         const y = vertices[i * 3 + 1];
         const z = vertices[i * 3 + 2];
 
-        // 1. Overall biometric scale
+        // 1. Overall biometric scale centered at eye level
         let nx = x * scaleX;
         let ny = eyeLevelY + (y - eyeLevelY) * scaleY;
         let nz = z;
 
-        // 2. Jawline definition & width
+        // 2. Subtle jawline definition & contour
         if (y < 1.41 && Math.abs(x) > 0.03) {
           const jawFactor = Math.min(1, (1.41 - y) / 0.1);
-          nx *= 1 + (jawScale - 1) * jawFactor * 0.45;
+          nx *= 1 + (jawScale - 1) * jawFactor * 0.35;
         }
 
-        // 3. Chin projection
+        // 3. Subtle chin projection (capped at ~1.5mm)
         if (y < 1.35 && Math.abs(x) < 0.04) {
-          const chinDepth = Math.max(0, -chin.z) * 0.03;
+          const chinDepth = Math.min(0.012, Math.max(-0.008, -chin.z * 0.02));
           nz += chinDepth;
         }
 
-        // 4. Nose projection
+        // 4. Subtle nose projection (capped at ~1.5mm)
         if (y > 1.41 && y < 1.49 && Math.abs(x) < 0.03) {
-          const noseProtrusion = Math.max(0, -noseTip.z) * 0.04;
+          const noseProtrusion = Math.min(0.015, Math.max(-0.005, -noseTip.z * 0.025));
           nz += noseProtrusion;
         }
 

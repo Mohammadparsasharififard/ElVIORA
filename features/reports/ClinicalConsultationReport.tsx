@@ -12,7 +12,7 @@ import {
 
 import { useAnalysisStore } from "@/store/analysis-store";
 import { BOTOX_METADATA, useBotoxStore } from "@/store/botox-store";
-import { useFillersStore } from "@/store/fillers-store";
+import { getFillerVolumeMl, useFillersStore } from "@/store/fillers-store";
 import { useHybridStore } from "@/store/hybrid-store";
 import { usePatientStore } from "@/store/patient-store";
 import { useThreadLiftStore } from "@/store/threadlift-store";
@@ -42,7 +42,7 @@ export function ClinicalConsultationReport({
   const activeBotox = botoxProcedures.filter((b) => b.visible && b.units > 0);
   const activeThreads = threads.filter((t) => t.visible);
 
-  const totalFillerVolume = activeFillers.reduce((sum, f) => sum + f.amount, 0);
+  const totalFillerVolume = activeFillers.reduce((sum, f) => sum + getFillerVolumeMl(f), 0);
   const totalBotoxUnits = activeBotox.reduce((sum, b) => sum + b.units, 0);
 
   const handlePrint = () => {
@@ -208,7 +208,7 @@ export function ClinicalConsultationReport({
                     {activeFillers.map((f) => (
                       <tr key={f.id} className="hover:bg-panel-elevated/20">
                         <td className="px-3 py-1.5 font-medium text-foreground">{f.label}</td>
-                        <td className="px-3 py-1.5 font-mono font-semibold text-primary">{f.amount.toFixed(2)} mL</td>
+                        <td className="px-3 py-1.5 font-mono font-semibold text-primary">{getFillerVolumeMl(f).toFixed(2)} mL</td>
                         <td className="px-3 py-1.5 text-muted-foreground">Deep Periosteal Bolus / Cannula</td>
                         <td className="px-3 py-1.5 text-muted-foreground">Structural volume restoration</td>
                       </tr>

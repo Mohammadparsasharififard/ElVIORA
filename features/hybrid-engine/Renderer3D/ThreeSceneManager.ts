@@ -92,12 +92,13 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
     box.getCenter(center);
 
     const maxDim = Math.max(size.x, size.y, size.z, 0.01);
-    const distance = Math.max(1.6, maxDim * 2.6);
+    // Ideal clinical portrait framing: head fills ~65% of viewport height at FOV 45°
+    const distance = Math.max(0.68, Math.min(1.1, maxDim * 2.3));
 
     camera.position.set(center.x, center.y, center.z + distance);
     controls.target.copy(center);
-    controls.minDistance = maxDim * 0.6;
-    controls.maxDistance = maxDim * 6;
+    controls.minDistance = maxDim * 0.5;
+    controls.maxDistance = maxDim * 5;
     controls.update();
   };
 
@@ -1398,7 +1399,11 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
         box.getSize(size);
       }
 
-      const radius = Math.max(size.x, size.y, size.z, 0.5) * 1.8;
+      const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+      const radius = Math.max(0.68, Math.min(1.1, maxDim * 2.3));
+
+      const sin45 = Math.sin(Math.PI / 4);
+      const cos45 = Math.cos(Math.PI / 4);
 
       const presets: Record<
         "front" | "left_oblique" | "right_oblique" | "left_profile" | "right_profile" | "default",
@@ -1407,17 +1412,17 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
         default: [center.x, center.y, center.z + radius],
         front: [center.x, center.y, center.z + radius],
         left_oblique: [
-          center.x + radius * Math.sin(Math.PI / 4),
-          center.y + 0.02,
-          center.z + radius * Math.cos(Math.PI / 4)
+          center.x + radius * sin45,
+          center.y,
+          center.z + radius * cos45
         ],
         right_oblique: [
-          center.x - radius * Math.sin(Math.PI / 4),
-          center.y + 0.02,
-          center.z + radius * Math.cos(Math.PI / 4)
+          center.x - radius * sin45,
+          center.y,
+          center.z + radius * cos45
         ],
-        left_profile: [center.x + radius, center.y + 0.02, center.z + 0.15],
-        right_profile: [center.x - radius, center.y + 0.02, center.z + 0.15]
+        left_profile: [center.x + radius, center.y, center.z],
+        right_profile: [center.x - radius, center.y, center.z]
       };
 
       const [x, y, z] = presets[preset];

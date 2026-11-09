@@ -6,7 +6,7 @@ import type { FillerMeshParams } from "@/features/procedures/fillers/types";
 import { FILLER_VOLUME_RANGES } from "@/features/procedures/recommendations/procedure-recommendations";
 import { cn } from "@/lib/cn";
 import { BOTOX_METADATA, useBotoxStore } from "@/store/botox-store";
-import { useFillersStore } from "@/store/fillers-store";
+import { getFillerVolumeMl, useFillersStore } from "@/store/fillers-store";
 import { useThreadLiftStore } from "@/store/threadlift-store";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
@@ -113,7 +113,7 @@ export function PropertiesPanel() {
   const volumeRange = selectedFiller
     ? FILLER_VOLUME_RANGES[selectedFiller.regionId]
     : null;
-  const displayVolumeMl = selectedFiller?.recommendation?.volumeMl ?? 0;
+  const displayVolumeMl = selectedFiller ? getFillerVolumeMl(selectedFiller) : 0;
 
   return (
     <Panel title="Properties" className="border-0">

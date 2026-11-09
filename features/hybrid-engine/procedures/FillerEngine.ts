@@ -251,28 +251,43 @@ export class FillerEngine {
         (0.85 + 0.15 * (params.naturalness / 100));
     }
 
-    // Consultation visibility gain. True mL metrics are already recorded above;
-    // display amplitude is lifted so silhouette/shading changes read clearly
-    // when mmPerUnit is large (probe: lip meshΔ≈0.013 at the clinical cap).
+    // Clinical aesthetics calibration.
+    // Caps peak projection to natural, safe anatomical boundaries
+    // so the 3D face never deforms into a bloated caricature.
     if (amplitude > 0 && mmPerUnit) {
       const peakWeight = weights.reduce((max, w) => (w > max ? w : max), 0);
       if (peakWeight > 1e-6) {
         let peakMm = amplitude * peakWeight * mmPerUnit;
-        const minVisibleMm = field.anatomical ? 2.2 : 1.4;
-        if (peakMm > 0 && peakMm < minVisibleMm) {
-          amplitude *= minVisibleMm / peakMm;
-          peakMm = minVisibleMm;
-        }
+        
+        // Strict clinical anatomical ceilings (in millimeters)
+        const regionCapMm: Record<string, number> = {
+          lip: 2.0,
+          jaw: 2.6,
+          chin: 2.8,
+          malar: 2.4,
+          cheek: 2.4,
+          nasolabial: 1.4,
+          marionette: 1.4,
+          temple: 1.8,
+          tear_trough: 0.9,
+          forehead: 1.5,
+          glabella: 1.2
+        };
+
+        const maxAllowedMm = regionCapMm[filler.regionId] ?? Math.min(2.5, field.maxProjectionMm ?? 2.5);
+
+        // Gentle slider intensity scaling without bloated multipliers
         const slider =
           (Math.min(100, Math.max(0, params.volume)) / 100) *
           (Math.min(100, Math.max(0, params.intensity)) / 100);
-        const gain = 1 + 1.75 * slider;
-        const capMm =
-          (field.maxProjectionMm ?? config.maxDisplacement * 0.35) *
-          (1.25 + 0.55 * slider);
-        const targetMm = Math.min(peakMm * gain, capMm);
-        if (targetMm > peakMm) {
-          amplitude *= targetMm / peakMm;
+
+        // At slider=0, minimal effect; at slider=1.0, maximum clinical cap
+        const clinicalTargetMm = Math.min(peakMm, maxAllowedMm * Math.max(0.2, slider));
+        
+        if (peakMm > maxAllowedMm) {
+          amplitude *= maxAllowedMm / peakMm;
+        } else if (clinicalTargetMm > 0 && Math.abs(peakMm - clinicalTargetMm) > 0.05) {
+          amplitude *= clinicalTargetMm / Math.max(0.01, peakMm);
         }
       }
     }
