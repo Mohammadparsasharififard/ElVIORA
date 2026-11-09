@@ -3,6 +3,7 @@ import { getFaceBBoxPixels } from "@/features/analysis/landmark-utils";
 
 import type {
   FaceMeshData,
+  HeroCamera,
   ReconstructionInput,
   ReconstructionResult
 } from "../core/types";
@@ -83,13 +84,15 @@ function bakeFaceTexture(
   ctx.fillRect(0, 0, 1024, 1024);
 
   // 4. Crop patient face and draw onto FLAME UV face zone
-  // FLAME face bounds: u in [0.27, 0.73], v in [0.18, 0.82]
-  // In canvas (flipY=false):
-  // X: 276 to 748, Y: 184 to 840 (center ~ 512, 512)
-  const targetX = 276;
-  const targetY = 184;
-  const targetW = 472;
-  const targetH = 656;
+  // FLAME face bounds in UV:
+  // u in [0.24, 0.76], v in [0.08, 0.85]
+  // In canvas with flipY=true:
+  // Forehead: Y ~ 160, Nose: Y ~ 550, Chin: Y ~ 930
+  // Left Cheek: X ~ 240, Right Cheek: X ~ 784
+  const targetX = 240;
+  const targetY = 160;
+  const targetW = 544;
+  const targetH = 770;
 
   let srcX = 0;
   let srcY = 0;
@@ -98,8 +101,8 @@ function bakeFaceTexture(
 
   if (landmarks && landmarks.length > 0) {
     const bbox = getFaceBBoxPixels(landmarks, image.width, image.height);
-    const padX = bbox.width * 0.15;
-    const padY = bbox.height * 0.20;
+    const padX = bbox.width * 0.12;
+    const padY = bbox.height * 0.08;
     srcX = Math.max(0, bbox.minX - padX);
     srcY = Math.max(0, bbox.minY - padY);
     srcW = Math.min(image.width - srcX, bbox.width + padX * 2);
@@ -107,23 +110,23 @@ function bakeFaceTexture(
   }
 
   ctx.save();
-  // Feathered elliptical clipping path to blend smoothly with neck & ears
+  // Feathered elliptical clipping path aligned with cranial FLAME geometry
   ctx.beginPath();
-  ctx.ellipse(512, 512, 230, 310, 0, 0, Math.PI * 2);
+  ctx.ellipse(512, 545, 265, 380, 0, 0, Math.PI * 2);
   ctx.closePath();
   ctx.clip();
 
   ctx.drawImage(image, srcX, srcY, srcW, srcH, targetX, targetY, targetW, targetH);
   ctx.restore();
 
-  // Subtle boundary softening
+  // Subtle boundary softening to seamlessly blend with cranial skin tone
   ctx.save();
-  const vignette = ctx.createRadialGradient(512, 512, 190, 512, 512, 240);
+  const vignette = ctx.createRadialGradient(512, 545, 230, 512, 545, 290);
   vignette.addColorStop(0, "rgba(0,0,0,0)");
   vignette.addColorStop(1, `rgba(${skinR}, ${skinG}, ${skinB}, 0.85)`);
   ctx.fillStyle = vignette;
   ctx.beginPath();
-  ctx.ellipse(512, 512, 240, 320, 0, 0, Math.PI * 2);
+  ctx.ellipse(512, 545, 280, 390, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -215,13 +218,45 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
     // Bake texture from photo
     const texture = bakeFaceTexture(input.image, landmarks);
 
+    // Calibrate hero camera for 2D photo-warping simulation
+    const imgWidth = input.image.width || 1024;
+    const imgHeight = input.image.height || 1024;
+
+    let centerX = imgWidth * 0.5;
+    let centerY = imgHeight * 0.48;
+    let faceH = imgHeight * 0.42;
+
+    if (landmarks && landmarks.length > 0) {
+      const bbox = getFaceBBoxPixels(landmarks, imgWidth, imgHeight);
+      centerX = bbox.minX + bbox.width * 0.5;
+      centerY = bbox.minY + bbox.height * 0.5;
+      faceH = Math.max(bbox.height, bbox.width * 1.25);
+    }
+
+    const cropSize = faceH * 1.55;
+    const cropLeft = centerX - cropSize * 0.5;
+    const cropTop = centerY - cropSize * 0.5;
+    const orthoScale = 1.45 / 0.28;
+
+    const heroCamera: HeroCamera = {
+      scale: 1,
+      rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      translation: [0, 0, 0],
+      cam: [orthoScale, 0, -1.47],
+      crop: { left: cropLeft, top: cropTop, size: cropSize },
+      imageWidth: imgWidth,
+      imageHeight: imgHeight
+    };
+
     const mesh: FaceMeshData = {
       vertices,
       uvs,
       indices,
       sourceIndex,
       texture,
-      mmPerUnit: 145
+      mmPerUnit: 145,
+      heroPhoto: input.image,
+      heroCamera
     };
 
     return {

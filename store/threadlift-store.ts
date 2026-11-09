@@ -16,6 +16,7 @@ export type ThreadLiftRegionId =
 export interface ThreadLiftProcedure {
   id: string;
   regionId: ThreadLiftRegionId;
+  side?: "left" | "right";
   label: string;
   vector: ThreadLiftVector;
   visible: boolean;
@@ -34,35 +35,67 @@ const THREAD_LIFT_LABELS: Record<ThreadLiftRegionId, string> = {
 
 interface ThreadLiftState {
   threads: ThreadLiftProcedure[];
-  addThread: (regionId: ThreadLiftRegionId) => string;
+  addThread: (regionId: ThreadLiftRegionId, side?: "left" | "right") => string;
   removeThread: (id: string) => void;
   setThreadVisible: (id: string, visible: boolean) => void;
   updateThreadStrength: (id: string, strength: number) => void;
+  updateThreadElasticity: (id: string, elasticity: number) => void;
   getThreadVectors: () => ThreadLiftVector[];
   clearThreads: () => void;
 }
 
 function defaultVector(regionId: ThreadLiftRegionId): ThreadLiftVector {
-  const regionOffsets: Record<ThreadLiftRegionId, { entry: [number, number, number]; exit: [number, number, number] }> = {
-    jawline: { entry: [-0.5, -0.4, 0.05], exit: [-0.35, -0.2, 0.1] },
-    "mid-face": { entry: [-0.25, 0.0, 0.08], exit: [-0.15, 0.2, 0.12] },
-    "fox-eye": { entry: [-0.35, 0.35, 0.05], exit: [-0.2, 0.45, 0.1] },
-    neck: { entry: [0.0, -0.55, 0.02], exit: [0.0, -0.35, 0.06] },
-    temporal: { entry: [-0.55, 0.25, 0.04], exit: [-0.4, 0.35, 0.08] },
-    cheeks: { entry: [-0.3, 0.05, 0.1], exit: [-0.2, 0.15, 0.14] },
-    marionette: { entry: [-0.15, -0.25, 0.06], exit: [-0.1, -0.1, 0.1] },
-    nasolabial: { entry: [-0.08, -0.05, 0.08], exit: [-0.04, 0.05, 0.12] }
+  // FLAME metric 3D space surface coordinates [X, Y, Z]
+  // Entry = Upper fixation/anchor point (temporal fascia / pre-auricular)
+  // Exit = Distal tissue purchase/grab point (malar fat pad / jowl / oral commissure)
+  const regionOffsets: Record<
+    ThreadLiftRegionId,
+    { entry: [number, number, number]; exit: [number, number, number] }
+  > = {
+    jawline: {
+      entry: [-0.0582, 1.4476, -0.0046],
+      exit: [-0.019, 1.3904, 0.0078]
+    },
+    "mid-face": {
+      entry: [-0.068, 1.5036, 0.0177],
+      exit: [-0.0298, 1.4231, 0.0454]
+    },
+    "fox-eye": {
+      entry: [-0.0616, 1.5553, 0.0231],
+      exit: [-0.0454, 1.5025, 0.0486]
+    },
+    neck: {
+      entry: [-0.0347, 1.3507, -0.0069],
+      exit: [-0.0116, 1.3239, 0.0015]
+    },
+    temporal: {
+      entry: [-0.0629, 1.576, 0.0098],
+      exit: [-0.0483, 1.5201, 0.0395]
+    },
+    cheeks: {
+      entry: [-0.0696, 1.4935, 0.0069],
+      exit: [-0.0317, 1.4328, 0.0526]
+    },
+    marionette: {
+      entry: [-0.0616, 1.4614, 0.0099],
+      exit: [-0.0155, 1.4087, 0.0278]
+    },
+    nasolabial: {
+      entry: [-0.0632, 1.4794, 0.0227],
+      exit: [-0.0166, 1.4186, 0.059]
+    }
   };
 
   const offset = regionOffsets[regionId];
+  // Direction vectors point from distal tissue grab (exit) upward toward fixation anchor (entry)
   return {
     id: `vector-${regionId}`,
     entry: { x: offset.entry[0], y: offset.entry[1], z: offset.entry[2] },
     exit: { x: offset.exit[0], y: offset.exit[1], z: offset.exit[2] },
     direction: {
-      x: offset.exit[0] - offset.entry[0],
-      y: offset.exit[1] - offset.entry[1],
-      z: offset.exit[2] - offset.entry[2]
+      x: offset.entry[0] - offset.exit[0],
+      y: offset.entry[1] - offset.exit[1],
+      z: offset.entry[2] - offset.exit[2]
     },
     strength: 55,
     elasticity: 60,
@@ -72,13 +105,39 @@ function defaultVector(regionId: ThreadLiftRegionId): ThreadLiftVector {
 
 export const useThreadLiftStore = create<ThreadLiftState>((set, get) => ({
   threads: [],
-  addThread: (regionId) => {
-    const id = `thread-${regionId}-${Date.now()}`;
-    const vector = { ...defaultVector(regionId), id: `vector-${id}` };
+  addThread: (regionId, side) => {
+    const existing = get().threads.filter((t) => t.regionId === regionId);
+    const chosenSide = side ?? (existing.length % 2 === 1 ? "right" : "left");
+    const id = `thread-${regionId}-${chosenSide}-${Date.now()}`;
+    const baseVec = defaultVector(regionId);
+    const isRight = chosenSide === "right";
+
+    const vector: ThreadLiftVector = {
+      ...baseVec,
+      id: `vector-${id}`,
+      entry: {
+        x: isRight ? -baseVec.entry.x : baseVec.entry.x,
+        y: baseVec.entry.y,
+        z: baseVec.entry.z
+      },
+      exit: {
+        x: isRight ? -baseVec.exit.x : baseVec.exit.x,
+        y: baseVec.exit.y,
+        z: baseVec.exit.z
+      },
+      direction: {
+        x: isRight ? -baseVec.direction.x : baseVec.direction.x,
+        y: baseVec.direction.y,
+        z: baseVec.direction.z
+      }
+    };
+
+    const sideLabel = chosenSide === "right" ? " (Right)" : " (Left)";
     const thread: ThreadLiftProcedure = {
       id,
       regionId,
-      label: THREAD_LIFT_LABELS[regionId],
+      side: chosenSide,
+      label: `${THREAD_LIFT_LABELS[regionId]}${sideLabel}`,
       vector,
       visible: true
     };
@@ -119,6 +178,20 @@ export const useThreadLiftStore = create<ThreadLiftState>((set, get) => ({
               vector: {
                 ...thread.vector,
                 strength: Math.min(100, Math.max(0, strength))
+              }
+            }
+          : thread
+      )
+    })),
+  updateThreadElasticity: (id, elasticity) =>
+    set((state) => ({
+      threads: state.threads.map((thread) =>
+        thread.id === id
+          ? {
+              ...thread,
+              vector: {
+                ...thread.vector,
+                elasticity: Math.min(100, Math.max(0, elasticity))
               }
             }
           : thread

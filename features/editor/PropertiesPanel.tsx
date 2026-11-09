@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import type { FillerMeshParams } from "@/features/procedures/fillers/types";
 import { FILLER_VOLUME_RANGES } from "@/features/procedures/recommendations/procedure-recommendations";
 import { cn } from "@/lib/cn";
-import { useBotoxStore } from "@/store/botox-store";
+import { BOTOX_METADATA, useBotoxStore } from "@/store/botox-store";
 import { useFillersStore } from "@/store/fillers-store";
 import { useThreadLiftStore } from "@/store/threadlift-store";
 import { useWorkspaceStore } from "@/store/workspace-store";
@@ -90,9 +90,13 @@ export function PropertiesPanel() {
   const updateThreadStrength = useThreadLiftStore(
     (state) => state.updateThreadStrength
   );
+  const updateThreadElasticity = useThreadLiftStore(
+    (state) => state.updateThreadElasticity
+  );
   const removeThread = useThreadLiftStore((state) => state.removeThread);
   const botoxProcedures = useBotoxStore((state) => state.procedures);
   const setBotoxIntensity = useBotoxStore((state) => state.setBotoxIntensity);
+  const setBotoxUnits = useBotoxStore((state) => state.setBotoxUnits);
   const removeBotox = useBotoxStore((state) => state.removeBotox);
 
   const selectedLayer = layers.find((layer) => layer.id === selectedLayerId);
@@ -241,18 +245,68 @@ export function PropertiesPanel() {
           )}
 
           {selectedThread && (
-            <RangeControl
-              id="thread-strength"
-              label="Lift Strength"
-              value={selectedThread.vector.strength}
-              onChange={(value) =>
-                updateThreadStrength(selectedThread.id, value)
-              }
-            />
+            <div className="space-y-3">
+              <RangeControl
+                id="thread-strength"
+                label="Lift Tension Strength"
+                value={selectedThread.vector.strength}
+                onChange={(value) =>
+                  updateThreadStrength(selectedThread.id, value)
+                }
+              />
+              <RangeControl
+                id="thread-elasticity"
+                label="Tissue Grip Elasticity"
+                value={selectedThread.vector.elasticity}
+                onChange={(value) =>
+                  updateThreadElasticity(selectedThread.id, value)
+                }
+              />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Anchored suspension vector — pulls lower soft tissue upward toward deep temporal / pre-auricular fascia.
+              </p>
+            </div>
           )}
 
           {selectedBotox && (
             <>
+              <div className="rounded-md border border-cyan-500/25 bg-cyan-500/5 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-cyan-300">
+                    Target Muscle
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-cyan-200">
+                    {selectedBotox.muscle}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label
+                    htmlFor="botox-units"
+                    className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                  >
+                    Dosage (Units)
+                  </label>
+                  <span className="font-mono text-xs font-semibold text-primary">
+                    {selectedBotox.units} U
+                  </span>
+                </div>
+                <input
+                  id="botox-units"
+                  type="range"
+                  min={BOTOX_METADATA[selectedBotox.regionId]?.unitRange[0] ?? 4}
+                  max={BOTOX_METADATA[selectedBotox.regionId]?.unitRange[1] ?? 30}
+                  step={1}
+                  value={selectedBotox.units}
+                  onChange={(event) =>
+                    setBotoxUnits(selectedBotox.id, Number(event.target.value))
+                  }
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary"
+                />
+              </div>
+
               <RangeControl
                 id="botox-intensity"
                 label="Relaxation Intensity"
@@ -262,7 +316,7 @@ export function PropertiesPanel() {
                 }
               />
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Subtle wrinkle relaxation — no volume inflation.
+                Targeted neuromodulator relaxation — reduces hyperdynamic rhytids while preserving natural expression.
               </p>
             </>
           )}

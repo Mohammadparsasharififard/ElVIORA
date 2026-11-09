@@ -283,7 +283,7 @@ export function ClinicalConsultationReport({
                       <tr key={t.id} className="hover:bg-panel-elevated/20">
                         <td className="px-3 py-1.5 font-medium text-foreground">{t.label}</td>
                         <td className="px-3 py-1.5 font-mono font-semibold text-primary">
-                          {Math.round(t.vector.strength * 100)}%
+                          {Math.round(t.vector.strength)}%
                         </td>
                         <td className="px-3 py-1.5 text-muted-foreground">Subcutaneous SMAS anchoring</td>
                       </tr>

@@ -121,7 +121,7 @@ export function BottomBar() {
               <Wind className="h-2.5 w-2.5" />
               <span className="font-medium">{thread.label}</span>
               <span className="font-mono text-[10px] opacity-80">
-                {Math.round(thread.vector.strength * 100)}%
+                {Math.round(thread.vector.strength)}%
               </span>
               <button
                 type="button"

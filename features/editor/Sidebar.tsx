@@ -188,7 +188,11 @@ export function Sidebar() {
                     ["jawline", "Jawline"],
                     ["mid-face", "Mid-Face"],
                     ["fox-eye", "Fox Eye"],
-                    ["cheeks", "Cheeks"]
+                    ["cheeks", "Cheeks"],
+                    ["temporal", "Temporal"],
+                    ["marionette", "Marionette"],
+                    ["nasolabial", "Nasolabial"],
+                    ["neck", "Neck"]
                   ] as Array<[ThreadLiftRegionId, string]>
                 ).map(([regionId, label]) => (
                   <li key={regionId}>

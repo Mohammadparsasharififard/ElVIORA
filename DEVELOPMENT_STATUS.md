@@ -38,10 +38,13 @@
 - [x] **3D Trajectory & Vector Rendering:** Three.js curved tube rendering connecting entry to exit anchors with barb indicators.
 - [x] **Directional Pull Indicators:** Conical vector glyphs displaying the pull direction along suspension paths.
 - [x] **Anchored TPS Mathematical Deformation:** Smooth non-linear subcutaneous tissue tensioning.
+- [x] **Metric FLAME Alignment:** Thread entry/exit points mapped directly to metric FLAME surface coordinates (`X in [-0.10, 0.10]`, `Y in [1.31, 1.63]`).
+- [x] **Bilateral Support & Elasticity:** Automatic contralateral mirroring across sagittal plane (`X = 0`) and adjustable tissue grip elasticity.
 
 ### Phase 7 — Combined Procedure Simulation & Heatmap
 - [x] **Sequential Deformation Pipeline:** Base Mesh → Dermal Fillers → Thread Lifts → Botox Relaxations without mesh tearing.
 - [x] **3D Displacement Heatmap:** Real-time color-coded deformation difference map (Green 0.2mm → Yellow 1.0mm → Orange 1.8mm → Red/Magenta >2.0mm).
+- [x] **2D Photo Warp Simulation:** Hero camera calibration and photo attachment enable real-time Before & After 2D photo warping simulations without requiring orbit video.
 
 ### Phase 8 — Medical Aesthetics UI Layout
 - [x] **Left Panel:** Patient Demographics Card, Anatomical Hierarchy Explorer (Upper, Midface, Perioral, Lower), Treatment Plan versioning.

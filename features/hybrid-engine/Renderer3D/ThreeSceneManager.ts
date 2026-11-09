@@ -301,9 +301,9 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
     colorSpace?: string
   ) => {
     const texture = new THREE.Texture(source);
-    // The atlas is written with row 0 at v = 0, matching DECA's UV assets, so
-    // three.js must not flip it.
-    texture.flipY = false;
+    // Standard FLAME UV coordinate space: v=0 at chin/submental base, v=1 at cranial apex.
+    // Three.js flipY=true maps image row 0 (top/forehead) to v=1 and bottom to v=0.
+    texture.flipY = true;
     texture.generateMipmaps = true;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.magFilter = THREE.LinearFilter;
