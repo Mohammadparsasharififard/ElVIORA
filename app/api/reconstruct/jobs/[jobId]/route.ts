@@ -21,7 +21,7 @@ export async function GET(
     const include = new URL(request.url).searchParams.get("include");
     const query = include ? `?include=${encodeURIComponent(include)}` : "";
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 60000);
     const upstream = await fetch(
       `${apiUrl}/api/v1/reconstruct/jobs/${encodeURIComponent(jobId)}${query}`,
       { cache: "no-store", signal: controller.signal }

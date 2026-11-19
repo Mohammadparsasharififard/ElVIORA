@@ -32,6 +32,7 @@ import { usePortraitAnalysis } from "../hooks/usePortraitAnalysis";
 import { useSelectedRegionHighlight } from "../hooks/useSelectedRegionHighlight";
 import { ThreeViewport } from "../Renderer3D/ThreeViewport";
 import { Viewport3DControls } from "../Renderer3D/Viewport3DControls";
+import { ViewportErrorBoundary } from "../Renderer3D/ViewportErrorBoundary";
 
 const WORKSPACE_MODES: Array<{ id: WorkspaceMode; label: string }> = [
   { id: "2d", label: "2D Consultation" },
@@ -171,25 +172,27 @@ function Viewport3DPanel() {
       )}
       <UploadDropZone className="relative min-h-0 flex-1">
         <div className="h-full min-h-[400px] w-full animate-elv-soft-in">
-          <ThreeViewport
-            mesh={displayMesh}
-            baseMesh={reconstructedMesh}
-            landmarks={face?.landmarks ?? null}
-            threads={threadVectors}
-            regionHighlight={regionHighlight}
-            wireframe={wireframe}
-            projection={projection}
-            hdriEnabled={hdriEnabled}
-            show3DLandmarks={show3DLandmarks}
-            showAnatomicalMuscles={showAnatomicalMuscles}
-            showThreadCurves={showThreadCurves}
-            showHeatmap={showHeatmap}
-            cameraResetToken={cameraResetToken}
-            cameraPreset={cameraPreset}
-            cameraPresetToken={cameraPresetToken}
-            onRegionSelect={(regionId) => setSelected3DRegion(regionId)}
-            className="h-full w-full"
-          />
+          <ViewportErrorBoundary>
+            <ThreeViewport
+              mesh={displayMesh}
+              baseMesh={reconstructedMesh}
+              landmarks={face?.landmarks ?? null}
+              threads={threadVectors}
+              regionHighlight={regionHighlight}
+              wireframe={wireframe}
+              projection={projection}
+              hdriEnabled={hdriEnabled}
+              show3DLandmarks={show3DLandmarks}
+              showAnatomicalMuscles={showAnatomicalMuscles}
+              showThreadCurves={showThreadCurves}
+              showHeatmap={showHeatmap}
+              cameraResetToken={cameraResetToken}
+              cameraPreset={cameraPreset}
+              cameraPresetToken={cameraPresetToken}
+              onRegionSelect={(regionId) => setSelected3DRegion(regionId)}
+              className="h-full w-full"
+            />
+          </ViewportErrorBoundary>
         </div>
         {!portrait && <UploadOverlay />}
         {portrait && !displayMesh && (

@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
+    const timeout = setTimeout(() => controller.abort(), 120000);
     const upstream = await fetch(`${apiUrl}/api/v1/reconstruct/video`, {
       method: "POST",
       body: formData,

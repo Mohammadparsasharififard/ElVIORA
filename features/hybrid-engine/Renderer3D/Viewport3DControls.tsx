@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  Box,
   Flame,
   Grid3x3,
   Maximize2,
@@ -10,6 +11,7 @@ import {
   Wind
 } from "lucide-react";
 
+import { loadReconstructedModel } from "@/features/hybrid-engine/adapters/load-reconstructed-model";
 import { useReconstructionHealth } from "@/features/hybrid-engine/hooks/useReconstructionHealth";
 import { PORTRAIT_VIEWS } from "@/features/upload/types";
 import { cn } from "@/lib/cn";
@@ -123,6 +125,17 @@ export function Viewport3DControls() {
       <div className="flex h-8 items-center justify-between gap-2 px-3">
         <div className="flex min-w-0 items-center gap-2">
           <SourceBadge source={reconstructionSource} />
+          {!reconstructedMesh && (
+            <button
+              type="button"
+              title="Load reconstructed 3D model"
+              onClick={() => void loadReconstructedModel()}
+              className="flex shrink-0 items-center gap-1 rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition-colors hover:bg-emerald-500/30"
+            >
+              <Box className="h-3 w-3" />
+              Load 3D Model
+            </button>
+          )}
           <span className="truncate text-[11px] text-muted-foreground">
             {vertLabel} · source={sourceLabel}
             {orbitVideo ? " · orbit video" : ` · ${capturedCount}/3 views`}

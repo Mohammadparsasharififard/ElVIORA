@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Camera, Loader2, Video, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { AlertTriangle, Camera, Loader2, Upload, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { estimateYawFromMatrix, isYawInTarget, nearestYawBucket } from "@/features/analysis/head-pose";
@@ -121,6 +121,7 @@ export function OrbitVideoCapture({
   /** Full-width primary Record button for the centered import CTA. */
   hero?: boolean;
 }) {
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -480,18 +481,38 @@ export function OrbitVideoCapture({
     }
   };
 
+  const handleVideoSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setOrbitVideo(file, file.name);
+    setOpen(false);
+  };
+
   return (
     <div className={cn("w-full", className)}>
       {hero ? (
         <div className="space-y-2">
-          <Button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="h-11 w-full gap-2 text-sm font-semibold"
-          >
-            <Video className="h-4 w-4" />
-            Record orbit
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="h-11 flex-1 gap-2 text-sm font-semibold"
+            >
+              <Video className="h-4 w-4" />
+              Record orbit
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => videoFileInputRef.current?.click()}
+              className="h-11 shrink-0 gap-1.5 px-3 text-xs font-semibold"
+              title="Upload pre-recorded video file (.mp4, .webm)"
+            >
+              <Upload className="h-4 w-4" />
+              Upload video
+            </Button>
+          </div>
           {orbitVideo && (
             <p className="text-center text-[11px] text-emerald-300">
               Orbit ready ({Math.round(orbitVideo.size / 1024)} KB) —
@@ -560,6 +581,17 @@ export function OrbitVideoCapture({
                 <Button
                   type="button"
                   size="sm"
+                  variant="outline"
+                  onClick={() => videoFileInputRef.current?.click()}
+                  className="h-7 shrink-0 gap-1 px-2 text-[11px]"
+                  title="Upload pre-recorded orbit video"
+                >
+                  <Upload className="h-3 w-3" />
+                  Upload
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={() => setOpen(true)}
                   className="h-7 shrink-0 gap-1.5 px-2 text-[11px]"
                 >
@@ -623,14 +655,26 @@ export function OrbitVideoCapture({
                     <p className="mt-2 text-[11px] text-red-300">{error}</p>
                   )}
                 </div>
-                <Button
-                  type="button"
-                  onClick={() => setOpen(true)}
-                  className="shrink-0 gap-2 text-xs"
-                >
-                  <Video className="h-3.5 w-3.5" />
-                  Record orbit
-                </Button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => videoFileInputRef.current?.click()}
+                    className="shrink-0 gap-1.5 text-xs"
+                    title="Upload pre-recorded video file"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload video
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className="shrink-0 gap-2 text-xs"
+                  >
+                    <Video className="h-3.5 w-3.5" />
+                    Record orbit
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -705,15 +749,27 @@ export function OrbitVideoCapture({
                   Cancel
                 </Button>
                 {!recording ? (
-                  <Button
-                    type="button"
-                    disabled={!isReady}
-                    onClick={startRecording}
-                    className="h-11 flex-1 gap-2 text-sm font-semibold"
-                  >
-                    <Video className="h-4 w-4" />
-                    {isReady ? "Start recording" : "Starting camera…"}
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => videoFileInputRef.current?.click()}
+                      className="h-11 shrink-0 gap-1.5 px-3 text-xs font-semibold"
+                      title="Upload video file (.mp4, .webm) instead of recording"
+                    >
+                      <Upload className="h-4 w-4" />
+                      Upload file
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={!isReady}
+                      onClick={startRecording}
+                      className="h-11 flex-1 gap-2 text-sm font-semibold"
+                    >
+                      <Video className="h-4 w-4" />
+                      {isReady ? "Start recording" : "Starting camera…"}
+                    </Button>
+                  </>
                 ) : (
                   <Button
                     type="button"
@@ -729,6 +785,14 @@ export function OrbitVideoCapture({
           </div>
         </div>
       )}
+
+      <input
+        ref={videoFileInputRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+        className="hidden"
+        onChange={handleVideoSelected}
+      />
     </div>
   );
 }

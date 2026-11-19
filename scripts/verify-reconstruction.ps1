@@ -3,7 +3,8 @@
 
 $ErrorActionPreference = "Stop"
 
-$HealthUrl = "http://localhost:8000/health"
+$Port = if ($env:RECONSTRUCTION_PORT) { $env:RECONSTRUCTION_PORT } else { "8001" }
+$HealthUrl = "http://localhost:$Port/health"
 
 Write-Host "Checking reconstruction API at $HealthUrl ..." -ForegroundColor Cyan
 

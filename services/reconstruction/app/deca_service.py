@@ -47,8 +47,9 @@ def _ensure_chumpy_compat() -> None:
     if not hasattr(inspect, "getargspec"):
         inspect.getargspec = inspect.getfullargspec  # type: ignore[attr-defined]
 
+    bool_type = getattr(np, "bool_", bool)
     for name, value in (
-        ("bool", bool),
+        ("bool", bool_type),
         ("int", int),
         ("float", float),
         ("complex", complex),

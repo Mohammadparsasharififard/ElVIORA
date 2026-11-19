@@ -410,6 +410,11 @@ export function useFaceReconstruction() {
   );
   const setReconstructionStage = useHybridStore((s) => s.setReconstructionStage);
 
+  const frontLandmarks = useAnalysisStore(
+    (state) => state.faceByView.front?.landmarks
+  );
+  const landmarksToken = frontLandmarks && frontLandmarks.length > 0 ? frontLandmarks.length : 0;
+
   const captureKey = PORTRAIT_VIEWS.map((view) => captureSet[view]?.url ?? "").join(
     "|"
   );
@@ -784,9 +789,9 @@ export function useFaceReconstruction() {
     setReconstructionWarning
   ]);
 
-  // Still-image path — skipped only while an active remote orbit job is polling.
+  // Still-image path — skipped when orbit video is active or multi-view model is loaded.
   useEffect(() => {
-    if (orbitVideo && activeJobIdRef.current) {
+    if (orbitVideo || useHybridStore.getState().reconstructionSource === "flame_multiview") {
       return;
     }
 
@@ -841,7 +846,7 @@ export function useFaceReconstruction() {
         image: frontImage,
         width: portrait.width,
         height: portrait.height,
-        landmarks: faceByView.front?.landmarks,
+        landmarks: frontLandmarks ?? faceByView.front?.landmarks,
         views
       };
 
@@ -899,6 +904,7 @@ export function useFaceReconstruction() {
     captureKey,
     orbitVideo,
     portrait,
+    landmarksToken,
     captureSet,
     setReconstructedMesh,
     setReconstructionProgress,

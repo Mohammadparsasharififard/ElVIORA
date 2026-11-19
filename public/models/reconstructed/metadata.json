@@ -1,0 +1,105 @@
+{
+  "jobId": "f728beb9-2faf-4061-94d3-81d7fa9a83fd",
+  "status": "completed",
+  "stage": "done",
+  "source": "flame_multiview",
+  "vertexCount": 5118,
+  "faceCount": 9976,
+  "atlasSize": 2048,
+  "textureCoverage": 0.7211,
+  "landmarkErrorPx": 8.13,
+  "viewCount": 7,
+  "views": [
+    {
+      "label": "yaw-60",
+      "yawDeg": -62.7,
+      "errorPx": 8.76,
+      "coverage": 0.3216
+    },
+    {
+      "label": "yaw-40",
+      "yawDeg": -43.2,
+      "errorPx": 7.32,
+      "coverage": 0.3678
+    },
+    {
+      "label": "yaw-20",
+      "yawDeg": -16.8,
+      "errorPx": 7.42,
+      "coverage": 0.4006
+    },
+    {
+      "label": "yaw+0",
+      "yawDeg": 1.9,
+      "errorPx": 11.13,
+      "coverage": 0.4281
+    },
+    {
+      "label": "yaw+20",
+      "yawDeg": 29.9,
+      "errorPx": 6.61,
+      "coverage": 0.3766
+    },
+    {
+      "label": "yaw+40",
+      "yawDeg": 42.5,
+      "errorPx": 7.18,
+      "coverage": 0.3646
+    },
+    {
+      "label": "yaw+60",
+      "yawDeg": 63.5,
+      "errorPx": 8.46,
+      "coverage": 0.3345
+    }
+  ],
+  "coverageDeg": 126.2,
+  "framesScanned": 57,
+  "facesFound": 56,
+  "captureWarnings": [
+    "The head shape fit is loose \u2014 re-record with a slower turn and a neutral expression."
+  ],
+  "mmPerUnit": 228.1551734031939,
+  "heroCamera": {
+    "scale": 0.22541940070583988,
+    "rotation": [
+      0.9997338515359864,
+      0.0005791861451966454,
+      0.023062754311486633,
+      0.00544117649395537,
+      0.9655623094543999,
+      -0.2601150133295798,
+      -0.022419181327256555,
+      0.2601712726349612,
+      0.96530217507479
+    ],
+    "translation": [
+      0.0019475612338836802,
+      -0.026251170208017177,
+      0.035698470619549866
+    ],
+    "cam": [
+      10.555776596069336,
+      6.350673356791958e-05,
+      0.05639781430363655
+    ],
+    "crop": {
+      "left": 413.90625,
+      "top": 126.40625,
+      "size": 759.6875
+    },
+    "imageWidth": 1600,
+    "imageHeight": 900
+  },
+  "files": {
+    "obj": "reconstructed_face.obj",
+    "mtl": "reconstructed_face.mtl",
+    "glb": "reconstructed_face.glb",
+    "albedo": "albedo.jpg",
+    "normalMap": "normal_map.png",
+    "roughnessMap": "roughness_map.jpg",
+    "aoMap": "ao_map.jpg",
+    "wrinkleMap": "wrinkle_map.jpg",
+    "heroPhoto": "hero_photo.jpg"
+  }
+}

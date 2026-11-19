@@ -19,6 +19,7 @@ interface FlameTemplateData {
 }
 
 let cachedTemplate: FlameTemplateData | null = null;
+let cachedMeanTexture: HTMLImageElement | null = null;
 
 async function loadFlameTemplate(): Promise<FlameTemplateData> {
   if (cachedTemplate) {
@@ -33,13 +34,34 @@ async function loadFlameTemplate(): Promise<FlameTemplateData> {
   return cachedTemplate;
 }
 
+async function loadMeanTexture(): Promise<HTMLImageElement | null> {
+  if (cachedMeanTexture) {
+    return cachedMeanTexture;
+  }
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      cachedMeanTexture = img;
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);
+    img.src = "/models/mean_texture.jpg";
+  });
+}
+
 /**
  * Creates a high-fidelity 1024x1024 UV skin atlas mapping the patient's
  * real face photograph onto FLAME's UV unwrapped coordinates.
  */
 function bakeFaceTexture(
   image: HTMLImageElement | HTMLCanvasElement,
-  landmarks?: FaceLandmark[]
+  landmarks?: FaceLandmark[],
+  meanTexture?: HTMLImageElement | null
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -47,56 +69,90 @@ function bakeFaceTexture(
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  // 1. Sample mid-face skin tone from input photo
+  const imgW = (image as HTMLImageElement).naturalWidth || image.width || 1024;
+  const imgH = (image as HTMLImageElement).naturalHeight || image.height || 1024;
+
+  // 1. Robust skin chrominance sampling
   const sampleCanvas = document.createElement("canvas");
-  sampleCanvas.width = image.width;
-  sampleCanvas.height = image.height;
+  sampleCanvas.width = imgW;
+  sampleCanvas.height = imgH;
   const sCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
-  let skinR = 224;
-  let skinG = 194;
-  let skinB = 175;
+  let skinR = 155;
+  let skinG = 125;
+  let skinB = 115;
 
   if (sCtx) {
     sCtx.drawImage(image, 0, 0);
-    const sampleX = Math.floor(image.width * 0.5);
-    const sampleY = Math.floor(image.height * 0.45);
     try {
-      const p = sCtx.getImageData(sampleX, sampleY, 1, 1).data;
-      if (p[3] > 0) {
-        skinR = p[0];
-        skinG = p[1];
-        skinB = p[2];
+      const data = sCtx.getImageData(0, 0, imgW, imgH).data;
+      let rSum = 0, gSum = 0, bSum = 0, valid = 0;
+
+      for (let y = Math.floor(imgH * 0.30); y < Math.floor(imgH * 0.65); y += 4) {
+        for (let x = Math.floor(imgW * 0.35); x < Math.floor(imgW * 0.65); x += 4) {
+          const idx = (y * imgW + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum >= 70 && lum <= 210 && r > g && g > b) {
+            rSum += r;
+            gSum += g;
+            bSum += b;
+            valid += 1;
+          }
+        }
+      }
+
+      if (valid > 20) {
+        skinR = Math.round(rSum / valid);
+        skinG = Math.round(gSum / valid);
+        skinB = Math.round(bSum / valid);
       }
     } catch {
       // fallback to neutral
     }
   }
 
-  // 2. Base skin tone fill
+  // 2. Base cranial skin tone and realistic eyeball textures
   ctx.fillStyle = `rgb(${skinR}, ${skinG}, ${skinB})`;
   ctx.fillRect(0, 0, 1024, 1024);
 
-  // 3. Shaded cranial ambient gradient
-  const radialBg = ctx.createRadialGradient(512, 512, 100, 512, 512, 500);
-  radialBg.addColorStop(0, "rgba(255, 255, 255, 0.08)");
-  radialBg.addColorStop(1, "rgba(0, 0, 0, 0.15)");
-  ctx.fillStyle = radialBg;
+  const cranialBg = ctx.createRadialGradient(508.5, 520, 200, 508.5, 520, 600);
+  cranialBg.addColorStop(0, "rgba(255, 255, 255, 0.05)");
+  cranialBg.addColorStop(0.65, "rgba(0, 0, 0, 0.03)");
+  cranialBg.addColorStop(1, "rgba(0, 0, 0, 0.18)");
+  ctx.fillStyle = cranialBg;
   ctx.fillRect(0, 0, 1024, 1024);
 
-  // 4. Draw patient face onto FLAME UV face zone with exact landmark alignment
+  if (meanTexture) {
+    // Preserve authentic eyeball corneas and sclera from FLAME template into UV corners
+    // Right eyeball (FLAME UV u < 0.16, v > 0.82):
+    ctx.drawImage(meanTexture, 0, 0, 85, 85, 0, 0, 175, 175);
+    // Left eyeball (FLAME UV u > 0.84, v > 0.82):
+    ctx.drawImage(meanTexture, 427, 0, 85, 85, 849, 0, 175, 175);
+  }
+
+  // 3. Draw face photo onto offscreen canvas with soft edge feathering
+  const faceCanvas = document.createElement("canvas");
+  faceCanvas.width = 1024;
+  faceCanvas.height = 1024;
+  const fCtx = faceCanvas.getContext("2d");
+  if (!fCtx) return canvas;
+
   if (landmarks && landmarks.length >= 100) {
     // Landmark-guided rigid affine alignment:
-    // Align patient's eye pupils and axis directly to FLAME canonical UV coords:
-    // Pupil R (camera-left, lm 468/33): X = 386, Y = 397
-    // Pupil L (camera-right, lm 473/263): X = 632, Y = 397
-    // Target eye midpoint: (509, 397), Target distance: 246 px
+    // Calibrated to canonical FLAME UV space:
+    // Right eye center on UV canvas: (386.4, 422.4)
+    // Left eye center on UV canvas:  (630.7, 422.4)
+    // Inter-pupillary distance:      244.3 px
+    // Eye midpoint:                  (508.5, 422.4)
     const rePupil = landmarks[468] ?? landmarks[33] ?? { x: 0.36, y: 0.38, z: 0 };
     const lePupil = landmarks[473] ?? landmarks[263] ?? { x: 0.64, y: 0.38, z: 0 };
 
-    const reX = rePupil.x * image.width;
-    const reY = rePupil.y * image.height;
-    const leX = lePupil.x * image.width;
-    const leY = lePupil.y * image.height;
+    const reX = rePupil.x * imgW;
+    const reY = rePupil.y * imgH;
+    const leX = lePupil.x * imgW;
+    const leY = lePupil.y * imgH;
 
     const eyeMidX = (reX + leX) * 0.5;
     const eyeMidY = (reY + leY) * 0.5;
@@ -106,60 +162,62 @@ function bakeFaceTexture(
     const eyeDist = Math.max(10, Math.hypot(dx, dy));
     const angle = Math.atan2(dy, dx);
 
-    const targetMidX = 509;
-    const targetMidY = 397;
-    const targetDist = 246;
+    const targetMidX = 508.5;
+    const targetMidY = 422.4;
+    const targetDist = 244.3;
     const scale = targetDist / eyeDist;
 
-    ctx.save();
-    // Anatomical cranial face mask with soft boundary
-    ctx.beginPath();
-    ctx.ellipse(509, 545, 275, 385, 0, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-
-    ctx.translate(targetMidX, targetMidY);
-    ctx.rotate(-angle);
-    ctx.scale(scale, scale);
-    ctx.drawImage(image, -eyeMidX, -eyeMidY);
-    ctx.restore();
+    fCtx.save();
+    fCtx.translate(targetMidX, targetMidY);
+    fCtx.rotate(-angle);
+    fCtx.scale(scale, scale);
+    fCtx.drawImage(image, -eyeMidX, -eyeMidY);
+    fCtx.restore();
   } else {
-    // Fallback if no landmarks detected: calibrated box framing
     let srcX = 0;
     let srcY = 0;
-    let srcW = image.width;
-    let srcH = image.height;
+    let srcW = imgW;
+    let srcH = imgH;
 
     if (landmarks && landmarks.length > 0) {
-      const bbox = getFaceBBoxPixels(landmarks, image.width, image.height);
+      const bbox = getFaceBBoxPixels(landmarks, imgW, imgH);
       const padX = bbox.width * 0.12;
       const padY = bbox.height * 0.08;
       srcX = Math.max(0, bbox.minX - padX);
       srcY = Math.max(0, bbox.minY - padY);
-      srcW = Math.min(image.width - srcX, bbox.width + padX * 2);
-      srcH = Math.min(image.height - srcY, bbox.height + padY * 2);
+      srcW = Math.min(imgW - srcX, bbox.width + padX * 2);
+      srcH = Math.min(imgH - srcY, bbox.height + padY * 2);
     }
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(509, 545, 275, 385, 0, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-    ctx.drawImage(image, srcX, srcY, srcW, srcH, 236, 240, 546, 650);
-    ctx.restore();
+    fCtx.drawImage(image, srcX, srcY, srcW, srcH, 293, 160, 430, 740);
   }
 
-  // Subtle boundary softening to seamlessly blend with cranial skin tone
-  ctx.save();
-  const vignette = ctx.createRadialGradient(509, 545, 235, 509, 545, 285);
-  vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(0.65, `rgba(${skinR}, ${skinG}, ${skinB}, 0.55)`);
-  vignette.addColorStop(1, `rgba(${skinR}, ${skinG}, ${skinB}, 0.95)`);
-  ctx.fillStyle = vignette;
-  ctx.beginPath();
-  ctx.ellipse(509, 545, 285, 395, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  // Soft-feathered face mask (seamlessly dissolves outer 40px into cranial skin tone)
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = 1024;
+  maskCanvas.height = 1024;
+  const mCtx = maskCanvas.getContext("2d");
+
+  if (mCtx) {
+    mCtx.save();
+    mCtx.translate(508.5, 530);
+    mCtx.scale(215 / 370, 1);
+    const grad = mCtx.createRadialGradient(0, 0, 330, 0, 0, 370);
+    grad.addColorStop(0, "rgba(255, 255, 255, 1.0)");
+    grad.addColorStop(0.70, "rgba(255, 255, 255, 0.60)");
+    grad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+    mCtx.fillStyle = grad;
+    mCtx.beginPath();
+    mCtx.arc(0, 0, 370, 0, Math.PI * 2);
+    mCtx.fill();
+    mCtx.restore();
+
+    fCtx.globalCompositeOperation = "destination-in";
+    fCtx.drawImage(maskCanvas, 0, 0);
+  }
+
+  // Composite soft-feathered face onto base cranial skin tone
+  ctx.drawImage(faceCanvas, 0, 0);
 
   return canvas;
 }
@@ -177,7 +235,10 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
   async reconstruct(
     input: ReconstructionInput
   ): Promise<ReconstructionResult | null> {
-    const template = await loadFlameTemplate();
+    const [template, meanTexture] = await Promise.all([
+      loadFlameTemplate(),
+      loadMeanTexture()
+    ]);
 
     const unwrappedCount = template.vertexCount;
     const vertices = new Float32Array(template.vertices);
@@ -185,7 +246,20 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
     const indices = new Uint32Array(template.indices);
     const sourceIndex = new Uint32Array(template.sourceIndex);
 
-    const landmarks = input.landmarks as FaceLandmark[] | undefined;
+    let landmarks = input.landmarks as FaceLandmark[] | undefined;
+
+    // Self-contained fallback: detect landmarks directly if not passed from store
+    if ((!landmarks || landmarks.length < 100) && typeof window !== "undefined") {
+      try {
+        const { detectFaceLandmarks } = await import("@/features/analysis/detect-face");
+        const detection = await detectFaceLandmarks(input.image);
+        if (detection?.landmarks && detection.landmarks.length > 0) {
+          landmarks = detection.landmarks;
+        }
+      } catch (err) {
+        console.warn("[ProceduralFaceWrapper] direct landmark detection fallback:", err);
+      }
+    }
 
     // Biometric morphing if landmarks are present
     if (landmarks && landmarks.length >= 100) {
@@ -253,8 +327,11 @@ export class ProceduralFaceWrapper implements IReconstructionAdapter {
       }
     }
 
-    // Bake texture from photo
-    const texture = bakeFaceTexture(input.image, landmarks);
+    // Bake texture from photo with anatomical underlay
+    const texture = bakeFaceTexture(input.image, landmarks, meanTexture);
+    if (typeof window !== "undefined") {
+      (window as any).__lastBakedTexture = texture;
+    }
 
     // Calibrate hero camera for 2D photo-warping simulation
     const imgWidth = input.image.width || 1024;

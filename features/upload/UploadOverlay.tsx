@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, type ChangeEvent } from "react";
-import { Camera, Upload, User } from "lucide-react";
+import { useRef, useState, type ChangeEvent } from "react";
+import { Box, Camera, Loader2, Upload, User, Video } from "lucide-react";
 
 import { ACCEPT_ATTRIBUTE } from "@/features/upload/constants";
 import { OrbitVideoCapture } from "@/features/upload/OrbitVideoCapture";
 import { MultiViewCapturePanel } from "@/features/upload/MultiViewCapturePanel";
+import { loadReconstructedModel } from "@/features/hybrid-engine/adapters/load-reconstructed-model";
 import { cn } from "@/lib/cn";
 import { useUploadStore } from "@/store/upload-store";
 
@@ -15,6 +16,8 @@ interface UploadOverlayProps {
 
 export function UploadOverlay({ className }: UploadOverlayProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const [isLoading3D, setIsLoading3D] = useState(false);
   const portrait = useUploadStore((state) => state.portrait);
   const status = useUploadStore((state) => state.status);
   const error = useUploadStore((state) => state.error);
@@ -26,7 +29,7 @@ export function UploadOverlay({ className }: UploadOverlayProps) {
     return null;
   }
 
-  const isProcessing = status === "processing";
+  const isProcessing = status === "processing" || isLoading3D;
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -37,6 +40,26 @@ export function UploadOverlay({ className }: UploadOverlayProps) {
     }
 
     await uploadFile(file, "front");
+  };
+
+  const handleVideoFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    useUploadStore.getState().setOrbitVideo(file, file.name);
+  };
+
+  const handleLoadReconstructed = async () => {
+    setIsLoading3D(true);
+    try {
+      await loadReconstructedModel("f728beb9-2faf-4061-94d3-81d7fa9a83fd");
+    } finally {
+      setIsLoading3D(false);
+    }
   };
 
   return (
@@ -74,7 +97,7 @@ export function UploadOverlay({ className }: UploadOverlayProps) {
           <OrbitVideoCapture compact hero />
         </div>
 
-        <div className="mt-3 flex justify-center gap-3 text-[11px]">
+        <div className="mt-3 flex flex-wrap justify-center gap-2.5 text-[11px]">
           <button
             type="button"
             disabled={isProcessing}
@@ -92,6 +115,30 @@ export function UploadOverlay({ className }: UploadOverlayProps) {
           >
             <User className="h-3 w-3" />
             Load sample
+          </button>
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={handleLoadReconstructed}
+            className="inline-flex items-center gap-1 font-medium text-emerald-400 underline-offset-2 hover:text-emerald-300 hover:underline disabled:opacity-50"
+            title="Load reconstructed 3D facial model"
+          >
+            {isLoading3D ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Box className="h-3 w-3" />
+            )}
+            Load 3D model
+          </button>
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={() => videoInputRef.current?.click()}
+            className="inline-flex items-center gap-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+            title="Upload pre-recorded orbit video"
+          >
+            <Video className="h-3 w-3" />
+            Upload video
           </button>
           <button
             type="button"
@@ -128,6 +175,13 @@ export function UploadOverlay({ className }: UploadOverlayProps) {
           accept={ACCEPT_ATTRIBUTE}
           className="hidden"
           onChange={handleFileChange}
+        />
+        <input
+          ref={videoInputRef}
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+          className="hidden"
+          onChange={handleVideoFileChange}
         />
       </div>
     </div>

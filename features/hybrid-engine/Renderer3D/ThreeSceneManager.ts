@@ -75,6 +75,9 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
   let pointerDownTime = 0;
   let onPointerDownHandler: ((e: PointerEvent) => void) | null = null;
   let onPointerUpHandler: ((e: PointerEvent) => void) | null = null;
+  let onContextLostHandler: ((e: Event) => void) | null = null;
+  let onContextRestoredHandler: ((e: Event) => void) | null = null;
+  let currentMesh: FaceMeshData | null = null;
 
   const fitCameraToMesh = (target: InstanceType<typeof THREE.Object3D>) => {
     if (!camera || !controls) {
@@ -523,6 +526,7 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
   };
 
   const applyMesh = (mesh: FaceMeshData | null) => {
+    currentMesh = mesh;
     if (!scene) {
       return;
     }
@@ -667,6 +671,53 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
       renderer.domElement.addEventListener("pointerdown", onPointerDownHandler);
       renderer.domElement.addEventListener("pointerup", onPointerUpHandler);
 
+      onContextLostHandler = (e: Event) => {
+        e.preventDefault();
+        if (animationId !== null) {
+          cancelAnimationFrame(animationId);
+          animationId = null;
+        }
+        console.warn("[ThreeSceneManager] WebGL context lost. Pausing render loop.");
+      };
+
+      onContextRestoredHandler = () => {
+        console.info("[ThreeSceneManager] WebGL context restored. Rebuilding GPU resources...");
+        if (!renderer || !container || !scene || !camera) {
+          return;
+        }
+        const rect = container.getBoundingClientRect();
+        const nextWidth = Math.max(rect.width, container.clientWidth, 320);
+        const nextHeight = Math.max(rect.height, container.clientHeight, 240);
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(nextWidth, nextHeight, false);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        if (pmremGenerator) {
+          pmremGenerator.dispose();
+          pmremGenerator = null;
+        }
+        if (environmentMap) {
+          environmentMap.dispose();
+          environmentMap = null;
+        }
+        applyEnvironment(hdriEnabled);
+        setupComposer(nextWidth, nextHeight);
+
+        if (currentMesh) {
+          applyMesh(currentMesh);
+        }
+
+        if (animationId === null) {
+          renderLoop();
+        }
+      };
+
+      renderer.domElement.addEventListener("webglcontextlost", onContextLostHandler);
+      renderer.domElement.addEventListener("webglcontextrestored", onContextRestoredHandler);
+
       setupComposer(width, height);
 
       controls = new OrbitControls(camera, renderer.domElement);
@@ -709,9 +760,18 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
         if (onPointerUpHandler) {
           renderer.domElement.removeEventListener("pointerup", onPointerUpHandler);
         }
+        if (onContextLostHandler) {
+          renderer.domElement.removeEventListener("webglcontextlost", onContextLostHandler);
+        }
+        if (onContextRestoredHandler) {
+          renderer.domElement.removeEventListener("webglcontextrestored", onContextRestoredHandler);
+        }
       }
       onPointerDownHandler = null;
       onPointerUpHandler = null;
+      onContextLostHandler = null;
+      onContextRestoredHandler = null;
+      currentMesh = null;
 
       landmarksGroup?.clear();
       threadsGroup?.clear();
@@ -1314,9 +1374,18 @@ export async function createThreeSceneManager(): Promise<ThreeSceneManagerApi> {
         if (onPointerUpHandler) {
           renderer.domElement.removeEventListener("pointerup", onPointerUpHandler);
         }
+        if (onContextLostHandler) {
+          renderer.domElement.removeEventListener("webglcontextlost", onContextLostHandler);
+        }
+        if (onContextRestoredHandler) {
+          renderer.domElement.removeEventListener("webglcontextrestored", onContextRestoredHandler);
+        }
       }
       onPointerDownHandler = null;
       onPointerUpHandler = null;
+      onContextLostHandler = null;
+      onContextRestoredHandler = null;
+      currentMesh = null;
 
       landmarksGroup?.clear();
       threadsGroup?.clear();

@@ -55,6 +55,15 @@ export function UploadDropZone({ children, className }: UploadDropZoneProps) {
         return;
       }
 
+      const isVideo =
+        file.type.startsWith("video/") ||
+        /\.(mp4|webm|mov)$/i.test(file.name);
+
+      if (isVideo) {
+        useUploadStore.getState().setOrbitVideo(file, file.name);
+        return;
+      }
+
       await uploadFile(file);
     },
     [setDragActive, status, uploadFile]
@@ -74,10 +83,10 @@ export function UploadDropZone({ children, className }: UploadDropZoneProps) {
           <div className="flex flex-col items-center gap-2 rounded-xl border border-primary/40 bg-panel/90 px-6 py-4">
             <Upload className="h-6 w-6 text-primary" />
             <p className="text-sm font-medium text-foreground">
-              Drop portrait image to upload
+              Drop portrait image or orbit video
             </p>
             <p className="text-xs text-muted-foreground">
-              JPG, PNG, or WebP only
+              JPG, PNG, WebP or MP4, WebM video
             </p>
           </div>
         </div>

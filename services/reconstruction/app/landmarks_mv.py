@@ -122,20 +122,50 @@ class _MediapipeBackend:
     def __init__(self) -> None:
         import mediapipe as mp
 
-        self._mesh = mp.solutions.face_mesh.FaceMesh(
-            static_image_mode=True,
-            max_num_faces=1,
-            refine_landmarks=True,
-            min_detection_confidence=0.4,
-        )
+        if hasattr(mp, "solutions") and hasattr(mp.solutions, "face_mesh"):
+            self._mode = "legacy"
+            self._mesh = mp.solutions.face_mesh.FaceMesh(
+                static_image_mode=True,
+                max_num_faces=1,
+                refine_landmarks=True,
+                min_detection_confidence=0.4,
+            )
+        else:
+            self._mode = "tasks"
+            from mediapipe.tasks import python as mp_python
+            from mediapipe.tasks.python import vision
+
+            task_path = os.path.abspath(
+                os.path.join(
+                    os.path.dirname(__file__), "..", "..", "..", "public", "mediapipe", "face_landmarker.task"
+                )
+            )
+            if not os.path.exists(task_path):
+                task_path = r"D:\ElVIORA\public\mediapipe\face_landmarker.task"
+            base_options = mp_python.BaseOptions(model_asset_path=task_path)
+            options = vision.FaceLandmarkerOptions(
+                base_options=base_options,
+                output_face_blendshapes=False,
+                num_faces=1,
+            )
+            self._landmarker = vision.FaceLandmarker.create_from_options(options)
 
     def detect(self, frame_bgr: np.ndarray) -> np.ndarray | None:
         height, width = frame_bgr.shape[:2]
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-        result = self._mesh.process(rgb)
-        if not result.multi_face_landmarks:
-            return None
-        dense = result.multi_face_landmarks[0].landmark
+        if getattr(self, "_mode", "legacy") == "legacy":
+            result = self._mesh.process(rgb)
+            if not result.multi_face_landmarks:
+                return None
+            dense = result.multi_face_landmarks[0].landmark
+        else:
+            import mediapipe as mp
+
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            result = self._landmarker.detect(mp_image)
+            if not result.face_landmarks:
+                return None
+            dense = result.face_landmarks[0]
         points = np.empty((68, 2), dtype=np.float32)
         for slot, source in enumerate(MEDIAPIPE_TO_IBUG68):
             landmark = dense[source]
