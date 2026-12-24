@@ -50,6 +50,24 @@ from app.landmarks_mv import get_landmark_status
 from app.reconstruct import ReconstructionUnavailable, reconstruct_from_images
 
 
+class NoFaceDetected(ValueError):
+    """No face was detectable in the uploads — a client-input problem.
+
+    The pipeline signals this with plain RuntimeError messages ("No face was
+    found…", "No usable views…"), so the exception type alone cannot carry it;
+    the endpoints below match on the message and re-raise as this type to map
+    it onto a clean HTTP 400 instead of a server-fault 422/500.
+    """
+
+
+_NO_FACE_MARKERS = (
+    "no face was found",
+    "no face detected",
+    "no usable views",
+    "no frames with a detectable face",
+)
+
+
 def _warmup_models() -> None:
     """Load DECA, landmarks, and UV raster caches so the first request is warm."""
     print("[warmup] Loading DECA…", flush=True)
@@ -149,6 +167,14 @@ async def reconstruct(
             detail={"message": str(exc), "reasons": exc.reasons},
         ) from exc
     except RuntimeError as exc:
+        if any(marker in str(exc).lower() for marker in _NO_FACE_MARKERS):
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "message": str(exc),
+                    "hint": "Upload a clear, well-lit portrait with the face fully visible.",
+                },
+            ) from exc
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     result["decaAvailable"] = is_deca_available()

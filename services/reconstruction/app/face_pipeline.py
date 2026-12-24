@@ -189,7 +189,10 @@ def reconstruct_from_views(
         report(0.9, "detail", "Skipping fine detail for speed")
 
     # Quality exports always carry a normal map (DECA or albedo fallback).
-    if quality == "quality" and normal_map is None:
+    # Still-image (fast) requests get the albedo fallback too: the 3D viewer
+    # lights the mesh with a normal map in every mode, and a missing normal
+    # map on stills silently downgraded the rendered material.
+    if normal_map is None:
         normal_map = fallback_normal_from_albedo(bake.albedo)
 
     report(0.95, "export", "Packing the model")
